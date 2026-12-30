@@ -241,11 +241,10 @@ function checkTime(s,now=Date.now()){
 function answer(s,value,player,work='',now=Date.now()){
  checkTime(s,now);let n=node(s);if(s.endedAt!==null||!n.task||exploredEnds(s).has(n.id))throw Error('An diesem Ort gibt es keine offene Aufgabe.');
  if(!/^\d+$/.test(String(value).trim())||!Number.isSafeInteger(Number(value)))throw Error('Bitte eine ganze Zahl eingeben.');
- if(n.task.work&&!String(work).trim())throw Error('Bitte notiere auch deinen Rechenweg.');
  const assigned=s.assigned[n.id];if(!Number.isInteger(player)||player<0||player>=s.config.players)throw Error('Ungültiger Spieler.');
- const result=Number(value),workCheck=MathSteps.checkWork(n.task,work,result);
- const ok=result===n.task.answer&&workCheck?.valid!==false;
- const attempt={id:n.id,title:n.title,task:n.task.q,type:n.task.type,kind:n.task.kind,expected:n.task.answer,value:result,ok,workCheck,assigned,player,work:String(work).trim(),at:now,helped:s.helps.some(h=>h.id===n.id||h.target===n.id)};
+ const result=Number(value),workCheck=MathSteps.reviewWork(n.task,work,result);
+ const ok=result===n.task.answer;
+ const attempt={id:n.id,title:n.title,task:n.task.q,type:n.task.type,kind:n.task.kind,expected:n.task.answer,value:result,ok,workCheck,assigned,player,work:String(work).trim()?String(work):'',at:now,helped:s.helps.some(h=>h.id===n.id||h.target===n.id)};
  // The last submission is graded normally, without opening another location.
  if(s.finalTaskId){
   s.attempts.push(attempt);
@@ -322,7 +321,7 @@ function openMistake(s){
 function detour(s){
  const a=openMistake(s);
  if(!a)return null;
- return {id:a.id,title:a.title,task:a.task,value:a.value,work:a.work,workError:a.workCheck?.valid===false};
+ return {id:a.id,title:a.title,task:a.task,value:a.value,work:a.work};
 }
 function help(s,mode='math',now=Date.now()){
  if(s.endedAt!==null||s.jokers<=0)throw Error('Kein Joker verfügbar.');
@@ -341,6 +340,9 @@ function help(s,mode='math',now=Date.now()){
  s.helps.push({id:n.id,mode:result.type,at:now,target:result.id||n.id});
  return result;
 }
-function stats(s){let first=new Map(),corrected=new Set();for(let a of s.attempts){if(!first.has(a.id))first.set(a.id,a);else if(!first.get(a.id).ok&&a.ok)corrected.add(a.id);}let per=[0,1].slice(0,s.config.players).map(p=>{let attempts=s.attempts.filter(a=>a.player===p),fst=[...first.values()].filter(a=>a.player===p);return {player:p,total:attempts.length,right:attempts.filter(a=>a.ok).length,first:fst.length,firstRight:fst.filter(a=>a.ok).length};});return {attempts:s.attempts.length,right:s.attempts.filter(a=>a.ok).length,first:first.size,firstRight:[...first.values()].filter(a=>a.ok).length,corrected:corrected.size,per,walls:s.walls.length,uniqueWalls:new Set(s.walls).size,returns:s.returns,returnSteps:s.returnSteps,jokers:s.config.jokers-s.jokers,takeovers:s.attempts.filter(a=>a.assigned!==a.player).length,seconds:Math.max(0,Math.floor(((s.endedAt??Date.now())-s.startedAt)/1000))};}
-const api={applyGrade,typesFor,gradeWeights,compatibleWeights,percentages,TYPES,LABEL,PRESETS,DEFAULT,DEAD_ENDS,deadEndRange,validate,rnd,task,build,create,node,remaining,finish,checkTime,answer,back,jump,journal,returnOptions,knownWall,exploredEnds,help,stats,exitWindow,changeRange,canReplace,openMistake,detour}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MazeEngine=api;
+// Old saves may have taken a detour for work alone. Keep the route intact,
+// but grade the numeric answers consistently in all summaries.
+function isCorrect(a){return a.value===a.expected;}
+function stats(s){let first=new Map(),corrected=new Set();for(let a of s.attempts){if(!first.has(a.id))first.set(a.id,a);else if(!isCorrect(first.get(a.id))&&isCorrect(a))corrected.add(a.id);}let per=[0,1].slice(0,s.config.players).map(p=>{let attempts=s.attempts.filter(a=>a.player===p),fst=[...first.values()].filter(a=>a.player===p);return {player:p,total:attempts.length,right:attempts.filter(isCorrect).length,first:fst.length,firstRight:fst.filter(isCorrect).length};});return {attempts:s.attempts.length,right:s.attempts.filter(isCorrect).length,first:first.size,firstRight:[...first.values()].filter(isCorrect).length,corrected:corrected.size,per,walls:s.walls.length,uniqueWalls:new Set(s.walls).size,returns:s.returns,returnSteps:s.returnSteps,jokers:s.config.jokers-s.jokers,takeovers:s.attempts.filter(a=>a.assigned!==a.player).length,seconds:Math.max(0,Math.floor(((s.endedAt??Date.now())-s.startedAt)/1000))};}
+const api={applyGrade,typesFor,gradeWeights,compatibleWeights,percentages,TYPES,LABEL,PRESETS,DEFAULT,DEAD_ENDS,deadEndRange,validate,rnd,task,build,create,node,remaining,finish,checkTime,answer,back,jump,journal,returnOptions,knownWall,exploredEnds,help,stats,isCorrect,exitWindow,changeRange,canReplace,openMistake,detour}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MazeEngine=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

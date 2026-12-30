@@ -44,7 +44,7 @@ Kurz vor Schluss öffnet die nächste richtige Antwort auf dem Hauptweg den Ausg
 
 ### Rechenweg
 
-Bei schweren Aufgaben ist der Rechenweg Pflicht. Mit **A− / A+** lassen sich Schrift und Schreibfläche in vier Stufen anpassen. Am Computer lässt sich das Feld auch am unteren Rand ziehen. Beispiel für **24 × 13** mit dem Ergebnis **312** im Ergebnisfeld.
+Der Rechenweg ist freiwillig. Bei schweren Aufgaben ist das Feld schon aufgeklappt. Mit **A− / A+** lassen sich Schrift und Schreibfläche in vier Stufen anpassen. Am Computer lässt sich das Feld auch am unteren Rand ziehen. Beispiel für **24 × 13** mit dem Ergebnis **312** im Ergebnisfeld.
 
 ```text
 24 × 10 = 240
@@ -52,7 +52,27 @@ Bei schweren Aufgaben ist der Rechenweg Pflicht. Mit **A− / A+** lassen sich S
 240 + 72 = 312
 ```
 
-Eine Rechnung je Zeile. Möglich sind auch `*`, `:`, `/`, Klammern und Potenzen wie `2^5` oder `2⁵`. Die App prüft Gleichungen und vergleicht den letzten Schritt mit der eingegebenen Antwort. Auch eine passende Umkehraufgabe bei der Division ist möglich. Fehler im Rechenweg zählen wie ein falsches Ergebnis. Im Spiel werden nur Formatprobleme direkt gemeldet. Die Prüfung versteht keine Erklärungen in Worten und kann nicht beurteilen, ob jeder Zwischenschritt für die Aufgabe sinnvoll ist.
+Plus und Minus könnt ihr auch untereinander schreiben. Leerzeichen zum Ausrichten sind freiwillig. Als Strich funktionieren zum Beispiel `----` und `____`.
+
+```text
+ 120
++ 21
+----
+ 141
+```
+
+Bei der schriftlichen Multiplikation könnt ihr die Teilergebnisse zwischen zwei Striche setzen.
+
+```text
+24 · 13
+-------
+    240
+     72
+   ----
+    312
+```
+
+Möglich sind auch `*`, `:`, `/`, Klammern und Potenzen wie `2^5` oder `2⁵`. Die App prüft Gleichungen und vergleicht den letzten Schritt mit der eingegebenen Antwort. Auch eine passende Umkehraufgabe bei der Division ist möglich. Nur die Zahl im Ergebnisfeld entscheidet über Weg und Wertung. Hinweise zu fehlenden, unlesbaren oder unvollständigen Schritten und Rechenfehlern erscheinen erst in der Auswertung und im Spielbericht. Bei **47 × 3** zählt **141** auch dann als richtig, wenn nach `40 × 3 = 120` und `7 × 3 = 21` die Zeile `120 + 21 = 141` fehlt. Die Prüfung versteht keine Erklärungen in Worten und kann nicht beurteilen, ob jeder Zwischenschritt für die Aufgabe sinnvoll ist.
 
 ## Aufgabenassistent
 

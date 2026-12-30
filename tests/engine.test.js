@@ -74,7 +74,7 @@ test('timeout at a wall or an exhausted fork ends immediately even after a delay
  E.checkTime(s,expiry);
  assert.equal(s.reason,'time');assert.equal(s.endedAt,expiry);
 });
-test('the last task cannot be swapped out and work can still be corrected before submission',()=>{
+test('the last task requires a numeric answer but accepts unreadable notes',()=>{
  const s=E.create(cfg({duration:5,mulMode:'large',weights:{mul:100,add:0,sub:0,pow:0,div:0,mix:0}}),42,0);
  solve(s,true,5000);
  E.checkTime(s,300000);
@@ -82,12 +82,21 @@ test('the last task cannot be swapped out and work can still be corrected before
  assert.equal(E.node(s).id,'m1');
  assert(!E.canReplace(s));assert.throws(()=>E.changeRange(s,{mulMode:'small'},true));
  const t=E.node(s).task;
- assert.throws(()=>E.answer(s,t.answer,0,'1 +',303000));
+ assert.throws(()=>E.answer(s,'',0,'1 +',303000));
  assert.equal(s.reason,null);
- E.answer(s,t.answer,0,t.q+' = '+t.answer,304000);
+ E.answer(s,t.answer,0,'1 +',304000);
+ assert.equal(s.attempts.at(-1).workCheck.issue,'format');
  assert.equal(s.reason,'time');assert.equal(E.stats(s).right,2);
 });
-test('requires a work entry for complicated tasks and rejects malformed answer without moving',()=>{let c=cfg({weights:{mul:100,add:0,sub:0,pow:0,div:0,mix:0},mulMode:'large'}),s=E.create(c,12,1000);assert.throws(()=>E.answer(s,'1e2',0,'work',1001));assert.throws(()=>E.answer(s,10,0,'',1001));assert.equal(s.path.length,1);assert.equal(s.attempts.length,0);});
+test('work is optional even for complex tasks, but a malformed answer cannot move the team',()=>{
+ const s=E.create(cfg({weights:{mul:100,add:0,sub:0,pow:0,div:0,mix:0},mulMode:'large'}),12,1000);
+ assert.throws(()=>E.answer(s,'1e2',0,'work',1001));
+ assert.equal(s.path.length,1);assert.equal(s.attempts.length,0);
+ E.answer(s,E.node(s).task.answer,0,'',1001);
+ assert.equal(s.attempts[0].workCheck.issue,'missing');
+ assert.equal(E.node(s).id,'m1');
+ assert.equal(M.reviewWork({work:false},' ',10),null);
+});
 
 function screenshotRound(){
  const s=E.create(cfg({duration:10,deadEndLength:1}),1,1000);
@@ -256,11 +265,48 @@ test('incorrect work is recorded silently even if the numeric answer is right',(
  const hint=E.help(s);
  assert(hint.lines.includes('2 × 2 × 2 × 2 × 2 = ?'));
  E.answer(s,32,0,'2^5=10\n16*2=32',1000);
- assert.equal(s.attempts[0].ok,false);
- solve(s);assert(E.node(s).wall);
- const h=E.help(s);assert(h.workError);assert.equal(h.work,'2^5=10\n16*2=32');
- E.jump(s,h.id);E.answer(s,32,0,'2×2×2×2×2=32',5000);
+ assert.equal(s.attempts[0].ok,true);
+ assert.deepEqual(s.attempts[0].workCheck.errors,[1]);
+ assert.equal(E.node(s).id,'m1');
+ assert.equal(E.openMistake(s),null);
+ assert.equal(E.stats(s).firstRight,1);
+});
+test('47 × 3 followed by 39 × 3 stays on the main path even without a written sum',()=>{
+ const s=E.create(cfg({deadEndLength:1,players:2}),42,0);
+ Object.assign(E.node(s).task,{q:'47 × 3',type:'mul',answer:141,work:true});
+ E.answer(s,141,1,'40*3=120\n7*3=21',1000);
+ assert.equal(s.attempts[0].workCheck.issue,'sum');
+ Object.assign(E.node(s).task,{q:'39 × 3',type:'mul',answer:117,work:true});
+ E.answer(s,117,0,'40*3-3=117\n90+27=117',2000);
+ assert(s.attempts[1].workCheck.valid);
+ assert.deepEqual(s.path,['m0','m1','m2']);
+ assert.equal(E.openMistake(s),null);
+ assert.equal(E.stats(s).right,2);
+ assert.equal(E.stats(s).walls,0);
+ assert.deepEqual(E.stats(s).per.map(p=>p.right),[1,1]);
+});
+test('vertical addition and subtraction work alone or below partial products',()=>{
+ const t={q:'47 × 3',type:'mul',answer:141,work:true};
+ const parts='40*3=120\n7*3=21\n';
+ for(const column of ['120\n+21\n----\n141',' 120\r\n+ 21\r\n____\r\n 141','120\n+20\n+1\n——\n141','150\n− 9\n────\n141']){
+  assert(M.checkWork(t,column,141).valid);
+  assert(M.checkWork(t,parts+column,141).valid);
+ }
+ assert.deepEqual(M.checkWork(t,parts+'120\n+21\n----\n140',141).errors,[6]);
+ assert.equal(M.reviewWork(t,'120\n+21\n----',141).issue,'format');
+ assert.equal(M.reviewWork(t,parts+'120+21=141',141).valid,true);
+});
+test('a wrong number still takes a detour even with correct column work',()=>{
+ const s=E.create(cfg({deadEndLength:1}),17,0);
+ Object.assign(E.node(s).task,{q:'47 × 3',type:'mul',answer:141,work:true});
+ E.answer(s,140,0,'120\n+21\n----\n141',1000);
+ solve(s,true,1500);
+ assert(E.node(s).wall);
+ assert.equal(E.help(s).id,'m0');
+ E.back(s,2);E.answer(s,141,0,'120\n+21\n----\n140',2000);
+ assert.equal(E.node(s).id,'m1');
  assert.equal(E.stats(s).corrected,1);
+ assert.equal(E.detour(s),null);
 });
 test('math joker steps end with the actual final calculation across all task families',()=>{
  const rand=E.rnd(121);
@@ -516,4 +562,51 @@ test('the review banner only appears at a wall, including on revisits and older 
  E.jump(s,'m0');
  assert.doesNotMatch(renderSaved(s),banner);
  assert.equal(s.jokers,3);
+});
+
+test('work feedback appears only in the summary and copyable report',()=>{
+ const vm=require('node:vm');
+ const script=new vm.Script(require('node:fs').readFileSync(require.resolve('../app.js'),'utf8'));
+ const app={},handlers={},document={addEventListener(type,fn){handlers[type]=fn;},getElementById(id){
+  return id==='app'?app:{addEventListener(){}};
+ }};
+ let report='';
+ const s=E.create(cfg({deadEndLength:0}),20);
+ const task={q:'47 × 3',type:'mul',answer:141,work:true};
+ Object.assign(E.node(s).task,task);
+ E.answer(s,141,0,'40*3=120\n7*3=21');
+ Object.assign(E.node(s).task,task);
+ const render=()=>script.runInNewContext({
+  document,navigator:{clipboard:{writeText(text){report=text;}}},setInterval(){},
+  window:{MazeEngine:E,matchMedia:()=>({matches:false})},
+  localStorage:{getItem:k=>k==='mathLabyrinth.session.v1'?JSON.stringify(s):null}
+ });
+ render();
+ assert.doesNotMatch(app.innerHTML,/Hinweise zum Rechenweg|Teilergebnisse|<textarea[^>]*required/);
+ E.answer(s,141,0,'120\n+21\n----\n141');
+ E.answer(s,E.node(s).task.answer,0,'<b>Notiz</b>');
+ E.finish(s,'manual');
+ render();
+ assert.match(app.innerHTML,/Hinweise zum Rechenweg \(2\)/);
+ assert.match(app.innerHTML,/Summe noch als letzte Zeile/);
+ assert.match(app.innerHTML,/Keine falsche Erstantwort/);
+ assert.match(app.innerHTML,/&lt;b&gt;Notiz/);
+ handlers.click({target:{closest:()=>({dataset:{action:'copy'}})}});
+ assert.match(report,/Antworten: 3\/3 richtig/);
+ assert.match(report,/141 \| 141 \| Richtig .*Summe noch als letzte Zeile/);
+ assert.match(report,/120<br>\+21<br>----<br>141 \|  \|/);
+ assert.match(report,/konnte den Rechenweg nicht lesen/);
+});
+test('school notation and standard notation give equivalent work checks',()=>{
+ for(const [type,q,result,examples] of [
+  ['mul','24 × 13',312,['24 * 10=240\n24*3=72\n240+72=312','24 × 13 = 240 + 72 = 312','24 · 13\n------\n240\n 72\n----\n312','24 ⋅ 13 =\n240\n+ 72\n____\n312']],
+  ['mul','47 × 3',141,['47 · 3\n= 40 · 3 + 7 · 3\n= 120 + 21\n= 141','47x3=141','47 · 3\n----\n141','47\n× 3\n----\n141','47*3=\n141','120\n+21\n=141']],
+  ['sub','56 − 19',37,['56-19=37','56\n-19\n---\n37','56 − 19 = 37']],
+  ['add','1250 + 450',1700,['1.250 + 450 = 1.700','1.250\n+ 450\n-----\n1.700']],
+  ['add','7200 + 2343',9543,['+7.200\n+0.343\n+2.000=\n 9.543']],
+  ['pow','2^5',32,['2^5=32','2⁵=2·2·2·2·2=32']],
+  ['div','84 : 7',12,['84:7=12','84 ÷ 7 = 12','7*12=84']]
+ ]){
+  for(const work of examples)assert(M.checkWork({type,q,work:true},work,result).valid,work);
+ }
 });

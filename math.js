@@ -1,11 +1,9 @@
 /* Integer arithmetic for schoolwork. No dynamic code execution. */
 (function(root){
 'use strict';
-const invalid=()=>{throw Error('Bitte schreibe Rechnungen wie 24 × 10 = 240. Nutze eine Zeile pro Schritt.');};
-function evaluate(input){
- const text=input.replace(/[×·xX]/g,'*').replace(/÷/g,':').replace(/−/g,'-')
-   .replace(/\*\s*\./g,'*').replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g,(_,s)=>'^'+Array.from(s,c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c)).join(''))
-   .replace(/\b(\d{1,3})\.(\d{3})\b/g,'$1$2');
+const invalid=()=>{throw new SyntaxError('Bitte schreibe Rechnungen wie 24 × 10 = 240. Nutze eine Zeile pro Schritt.');};
+function evaluate(input){return evaluateExpression(notation(input));}
+function evaluateExpression(text){
  if(/[^0-9+*\-/:^()\s]/.test(text))invalid();
  const tokens=text.match(/\d+|[^\s]/g)||[];
  if(tokens.length>100)invalid();
@@ -41,24 +39,86 @@ function evaluate(input){
  const value=sum();if(i!==tokens.length)invalid();
  return {value,ops};
 }
+// School notebooks often use a column, while typed solutions use one
+// equation per line. Normalize symbols without changing the saved notes.
+function notation(text){
+ return text.trim().replace(/[×·⋅∙xX]/g,'*').replace(/÷/g,':').replace(/[−–]/g,'-')
+  .replace(/\b(\d{1,3})\.(\d{3})\b/g,'$1$2')
+  .replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g,(_,s)=>'^'+Array.from(s,c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c)).join(''));
+}
+const rule=text=>/^[-_—─━=\s]{2,}$/.test(text);
+function column(lines,start,partialProducts=false){
+ let i=start,expr=lines[i].text.replace(/^\+\s*/,'');
+ while(i+1<lines.length){
+  const next=lines[i+1].text;
+  if(/^[+-]\s*\d+\s*=?$/.test(next))expr+=next;
+  else if(partialProducts&&/^\d+$/.test(next))expr+='+'+next;
+  else break;
+  i++;
+  if(expr.endsWith('='))break;
+ }
+ if(i===start)invalid();
+ if(rule(lines[i+1]?.text))i++;
+ else if(!expr.endsWith('=')&&!lines[i+1]?.text.startsWith('='))invalid();
+ const total=lines[++i]?.text;
+ if(!/^=?\s*\d+$/.test(total))invalid();
+ return {text:expr.replace(/=$/,'')+'='+total.replace(/^=/,''),end:i};
+}
 function checkWork(task,work,result){
- const raw=String(work).trim();
- if(!raw&&!task.work)return null;
- if(!raw||raw.length>2000)invalid();
- const lines=raw.split(/[\n;]+/).map(x=>x.trim()).filter(Boolean);
+ const raw=String(work);
+ if(!raw.trim()&&!task.work)return null;
+ if(!raw.trim()||raw.length>2000)invalid();
+ const lines=raw.split(/[\n;]/).map((text,i)=>({text:notation(text),number:i+1})).filter(line=>line.text);
  if(!lines.length||lines.length>35)invalid();
- const rows=lines.map(line=>{
-  const parts=line.split('=').map(evaluate);
-  if(!parts.some(p=>p.ops))invalid();
-  return {value:parts[0].value,valid:parts.every(p=>p.value===parts[0].value)};
- });
- const errors=rows.flatMap((row,i)=>row.valid?[]:[i+1]);
+ const rows=[],errors=[];
+ for(let i=0;i<lines.length;i++){
+  let line=lines[i].text;
+  if(/^\d+\s*\*\s*\d+\s*=?$/.test(line)&&rule(lines[i+1]?.text)&&/^\d+$/.test(lines[i+2]?.text)){
+   // Written multiplication with partial products beneath the first rule.
+   const block=/^[+-]?\s*\d+$/.test(lines[i+3]?.text)
+    ?column(lines,i+2,true):{text:lines[i+2].text,end:i+2};
+   line=line.replace(/=$/,'')+'='+block.text;
+   i=block.end;
+  }else if(/^\d+$/.test(line)&&/^\*\s*\d+$/.test(lines[i+1]?.text)&&rule(lines[i+2]?.text)&&/^\d+$/.test(lines[i+3]?.text)){
+   line+=lines[i+1].text+'='+lines[i+3].text;
+   i+=3;
+  }else if(/^\+?\s*\d+$/.test(line)){
+   const block=column(lines,i);
+   line=block.text;
+   i=block.end;
+  }else if(line.startsWith('=')&&rows.length){
+   // A continuation like "= 120 + 21" or "= 141".
+   line=rows.at(-1)+line;
+  }else if(line.endsWith('=')&&i+1<lines.length){
+   // An expression with the answer on the next line, or a heading
+   // above the written steps.
+   if(/^\d+$/.test(lines[i+1].text)&&!/^[-+]\s*\d+/.test(lines[i+2]?.text))line+=lines[++i].text;
+   else line=line.slice(0,-1);
+  }
+  const parts=line.split('=').map(evaluateExpression);
+  if(!parts.some(p=>p.ops)&&!(rows.length&&lines[i].text.startsWith('=')))invalid();
+  const value=parts[0].value;
+  if(parts.some(p=>p.value!==value))errors.push(lines[i].number);
+  rows.push(value);
+ }
  // A division may also be demonstrated by its inverse multiplication.
  const [dividend,divisor]=task.q.split(' : ').map(Number);
- const last=rows.at(-1).value;
+ const last=rows.at(-1);
  const inverse=task.type==='div'&&last===dividend&&divisor*result===dividend;
  const consistent=last===result||inverse;
- return {valid:!errors.length&&consistent,errors,consistent};
+ const check={valid:!errors.length&&consistent,errors,consistent};
+ if(task.type==='mul'&&!consistent&&!errors.length&&rows.length>1&&rows.reduce((sum,value)=>sum+value,0)===result)
+  check.issue='sum';
+ return check;
+}
+// Unreadable notes are useful in the review, but must never veto an answer.
+function reviewWork(task,work,result){
+ if(!String(work).trim())return task.work?{valid:false,issue:'missing'}:null;
+ try{return checkWork(task,work,result);}
+ catch(err){
+  if(!(err instanceof SyntaxError))throw err;
+  return {valid:false,issue:'format'};
+ }
 }
 function steps(t){
  const [a,b,c,d,e]=t.q.match(/\d+/g).map(Number);
@@ -98,6 +158,6 @@ function steps(t){
  }
  return lines;
 }
-const api={evaluate,checkWork,steps};
+const api={evaluate,checkWork,reviewWork,steps};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MazeMath=api;
 })(globalThis);

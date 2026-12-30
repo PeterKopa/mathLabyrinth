@@ -21,6 +21,7 @@
 .task-panel summary,.work-area label{cursor:pointer;color:var(--green);font-size:14px;font-weight:650}
 .work-area button{min-height:36px;min-width:42px;padding:4px 8px;background:var(--paper);border:1px solid var(--line)}
 .work-input{display:block;margin-top:5px;line-height:1.35;font-variant-numeric:tabular-nums}
+.work-input,.work-copy{font-family:ui-monospace,Menlo,Consolas,monospace}
 .work-copy{white-space:pre-wrap;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;font-size:14px;margin:6px 0}
 .place{position:relative;margin-left:8px;padding:10px 0 10px 19px;border-top:none;border-left:2px solid #c5d8c6;overflow-wrap:anywhere}
 .place:before{content:"";position:absolute;top:17px;left:-7px;border-radius:50%;height:8px;width:8px;background:var(--paper);border:2px solid var(--green)}

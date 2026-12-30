@@ -109,7 +109,19 @@ function guide(){
   <p>Tragt das Ergebnis ein und drückt „Nebel lichten“. Ihr seht einen Weg, aber keine Bewertung. Beispielaufgaben sind 6 × 9 = 54, 72 : 8 = 9 und ${grade===5?'2³ = 2 × 2 × 2 = 8':'83 − 47 = 36'}.</p>
   <h3>2 · Zeigt euren Rechenweg</h3>
   <div class="help-box">${grade===3?'Beispiel für 38 + 25<br>38 + 20 = 58<br>58 + 5 = 63':'Beispiel für 24 × 13<br>24 × 10 = 240<br>24 × 3 = 72<br>240 + 72 = 312'}</div>
-  <p>Schreibt bei schweren Aufgaben eine Rechnung pro Zeile. Die letzte muss zum Ergebnis passen. Ihr könnt auch ${grade===5?'* für Mal, : für Geteilt und ^ für Hoch':'* für Mal und : für Geteilt'} tippen. Mit A− und A+ ändert ihr Schrift und Feldgröße.</p>
+  <p>Für den Weg zählt nur die Zahl im Ergebnisfeld. Ihr könnt wie im Heft untereinander rechnen oder eine Rechnung pro Zeile schreiben. Hinweise zum Rechenweg bekommt ihr erst am Ende. Ihr könnt auch ${grade===5?'* für Mal, : für Geteilt und ^ für Hoch':'* für Mal und : für Geteilt'} tippen. Mit A− und A+ ändert ihr Schrift und Feldgröße.</p>
+  <details><summary>Plus und Minus untereinander schreiben</summary>
+   <pre> 120
++ 21
+----
+ 141</pre><p>Setzt vor jede weitere Zahl ein Plus oder Minus und zieht einen Strich über dem Ergebnis.</p></details>
+  ${grade===3?'':`<details><summary>Schriftlich multiplizieren</summary>
+   <pre>24 · 13
+-------
+    240
+     72
+   ----
+    312</pre><p>Die beiden Teilergebnisse sind 24 · 10 und 24 · 3. Addiert sie zum Schluss.</p></details>`}
   <h3>3 · Findet den Weg zurück</h3>
   <p>Wie viele Aufgaben nach einem falschen Abzweig bis zur Mauer kommen, hängt von eurer gewählten Stufe ab. Erst an der Mauer erinnert euch das Spiel ans Nachprüfen. Tippt im Wegbuch auf einen Ort auf der Karte, um die Rechnung zu sehen. Auch mehrere Schritte zurück sind kostenlos.</p>
   <p>💎 Ein gemeinsamer Joker zeigt euch beim Rechnen die Schritte. An einer Mauer zeigt er, wo ihr falsch abgebogen seid.</p>
@@ -170,10 +182,10 @@ function currentTask(){
  const n=E.node(state),p=activePlayer();
  const prev=state.attempts.slice().reverse().find(a=>a.id===n.id);
  const work=`<div class="work-area">
-  <div class="row between"><label for="work">Rechenweg${n.task.work?'':' (freiwillig)'}</label>
+  <div class="row between"><label for="work">Rechenweg (freiwillig)</label>
     <div><button type="button" id="smaller" data-action="size" data-value="-1" aria-label="Schrift und Feld verkleinern" ${size===0?'disabled':''}>A−</button>
     <button type="button" id="bigger" data-action="size" data-value="1" aria-label="Schrift und Feld vergrößern" ${size===3?'disabled':''}>A+</button></div></div>
-  <textarea class="work-input" id="work" spellcheck="false" maxlength="2000" placeholder="Eine Rechnung pro Zeile" rows="${2+size*2}" style="font-size:${16+size*3}px" ${n.task.work?'required':''}>${esc(prev?.work)}</textarea></div>`;
+  <textarea class="work-input" id="work" spellcheck="false" maxlength="2000" placeholder="Eine Rechnung pro Zeile oder untereinander" rows="${2+size*2}" style="font-size:${16+size*3}px">${esc(prev?.work)}</textarea></div>`;
  return `<form class="task-panel" id="answerForm">
   <div class="row between"><div class="active-player"><span>${esc(state.config.avatars[p])}</span> Spieler ${p+1} ist dran</div>
    ${state.config.players===2?`<button type="button" class="quiet" data-action="takeover">Spieler ${2-p} übernimmt</button>`:''}</div>
@@ -281,19 +293,33 @@ function useHelp(){
  const wall=h.type==='detour';
  const content=wall?`<p>Am Ort „${esc(h.title)}“ seid ihr falsch abgebogen.</p>
    <div class="help-box"><strong>${formatQ(h.task)}</strong> · Eure Antwort: ${h.value}
-    ${h.work?`<div class="work-copy">${esc(h.work)}</div>`:''}
-    ${h.workError?'<p>Prüft auch euren Rechenweg.</p>':''}</div>
+    ${h.work?`<div class="work-copy">${esc(h.work)}</div>`:''}</div>
    <button class="primary" data-action="jump" data-id="${esc(h.id)}">Zu dieser Aufgabe zurück</button>`:
   `<h3>${formatQ(E.node(state).task.q)}</h3><div class="help-box">${h.lines.map(line=>`<p>${esc(line)}</p>`).join('')}</div>`;
  showDialog(wall?'Der falsche Abzweig':'Euer Rechenweg',`<div class="stack">${content}
   <p class="muted">${state.jokers} Joker übrig</p><button class="outline" data-action="close">Weiterspielen</button></div>`);
 }
-function verdict(a){
- const reasons=[];
- if(a.value!==a.expected)reasons.push('Ergebnis');
- if(a.workCheck?.errors.length)reasons.push('Rechenweg in Zeile '+a.workCheck.errors.join(', '));
- if(a.workCheck?.consistent===false)reasons.push('Letzter Schritt passt nicht zur Antwort');
- return reasons.join(' · ')||'Richtig';
+function workNote(a){
+ const check=a.workCheck;
+ if(!check||check.valid)return '';
+ if(check.issue==='missing')return 'Bei dieser Aufgabe hilft es, die Rechenschritte aufzuschreiben.';
+ if(check.issue==='format')return 'Die App konnte den Rechenweg nicht lesen. Schaut euch die Beispiele in der Anleitung an.';
+ if(check.issue==='sum')return 'Die Teilergebnisse passen zusammen. Schreibt ihre Summe noch als letzte Zeile auf.';
+ if(check.errors?.length)return 'Prüft '+(check.errors.length===1?'Zeile ':'die Zeilen ')+check.errors.join(', ')+'.';
+ return 'Der letzte Schritt passt nicht zur eingegebenen Zahl.';
+}
+function workSummary(){
+ const notes=[];
+ for(const [i,a] of state.attempts.entries()){
+  const note=workNote(a);
+  if(!note)continue;
+  notes.push(`<li><strong>Nr. ${i+1} · ${formatQ(a.task)}</strong> · Eingabe ${a.value} · ${esc(person(a.player))}
+   ${a.work?`<div class="work-copy">${esc(a.work)}</div>`:''}
+   <div>${esc(note)}</div></li>`);
+ }
+ if(!notes.length)return '';
+ return `<details class="help-box"><summary>Hinweise zum Rechenweg (${notes.length})</summary>
+  <p>Für die Wertung zählt nur das Ergebnis.</p><ul class="stack">${notes.join('')}</ul></details>`;
 }
 function home(){
  closeDialog();state=null;remove(STORAGE);mode='setup';step=0;takeover=false;render();
@@ -304,8 +330,8 @@ function confirmHome(){
   <button class="primary" data-action="close">Weiterspielen</button>
   <button class="outline" data-action="leave">Runde verlassen</button></div>`);
 }
-function reportText(){let st=E.stats(state),lines=['# mathLabyrinth – Spielbericht','',`- Ergebnis: ${state.reason==='exit'?'Ausgang gefunden':state.reason==='time'?'Zeit abgelaufen':'Spiel beendet'}`,`- Datum: ${new Date(state.startedAt).toISOString()}`,`- Klasse: ${state.config.grade}`,`- Spieldauer: ${fmt(st.seconds)} (Limit: ${state.config.duration} Min.)`,`- Antworten: ${st.right}/${st.attempts} richtig`,`- Erstantworten: ${st.firstRight}/${st.first} richtig`,`- Korrigierte Erstantworten: ${st.corrected} (Hilfen gesondert dokumentiert)`,`- Sackgassen: ${st.walls} (${st.uniqueWalls} unterschiedliche)`,`- Rückkehrentscheidungen: ${st.returns} (${st.returnSteps} Schritte)`,`- Joker genutzt: ${st.jokers}/${state.config.jokers}`,`- Freiwillige Aufgabenübernahmen: ${st.takeovers}`,'','## Aufgabenmix (gewünscht / Erstantworten)'];if(state.config.players===2&&state.config.playerShare!==undefined)lines.splice(6,0,'- Aufgabenverteilung: '+shareText(state.config.playerShare));let first=new Map();for(let a of state.attempts)if(!first.has(a.id))first.set(a.id,a);const shares=E.percentages(state.config.weights);for(let k of E.typesFor(state.config.grade)){let a=[...first.values()].filter(x=>x.type===k);lines.push(`- ${labels[k]}: ${percent(shares[k])} / ${a.length} Aufgaben (${a.filter(x=>x.ok).length} richtig)`);}lines.push('','## Spieler');for(let p of st.per)lines.push(`- Spieler ${p.player+1} (${state.config.avatars[p.player]}): ${p.right}/${p.total} Antworten richtig; ${p.firstRight}/${p.first} Erstantworten richtig.`);lines.push('','## Rechnungen','| Nr. | Spieler | Rechnung | Antwort | Lösung | Ergebnis | Joker | Rechenweg |','| --- | --- | --- | --- | --- | --- | --- | --- |');for(let [i,a] of state.attempts.entries())lines.push(`| ${i+1} | ${a.player+1} | ${a.task} | ${a.value} | ${a.expected} | ${a.ok?'Richtig':'Fehler – '+verdict(a)} | ${a.helped?'Ja':'Nein'} | ${a.work.replace(/\|/g,'\\|').replace(/\r?\n/g,'; ')} |`);lines.push('','Geprüft werden Ergebnis, Gleichungen und der letzte Schritt. Unterstützung durch einen Mitspieler ist ohne zusätzliche Angabe nicht messbar.');return lines.join('\n');}
-function end(){let st=E.stats(state),win=state.reason==='exit';header.textContent='Spielauswertung';let first=new Map();for(let a of state.attempts)if(!first.has(a.id))first.set(a.id,a);let mistakes=[...first.values()].filter(a=>!a.ok);app.innerHTML=`<div class="card">${scene(win?{art:5,title:'Der Ausgang'}:{art:E.node(state).art,title:E.node(state).title},state.config)}<div class="body stack"><h1>${win?'Geschafft!':state.reason==='time'?'Die Zeit ist um':'Runde beendet'}</h1><p>${win?'Der Nebel weicht. Ihr habt den Ausgang gefunden!':'Euer tatsächlicher Spielstand und die bisherigen Antworten bleiben erhalten.'}</p><div class="report-metrics"><div class="metric"><span class="muted">Spielzeit</span><strong>${fmt(st.seconds)}</strong></div><div class="metric"><span class="muted">Antworten richtig</span><strong>${st.right}/${st.attempts}</strong></div><div class="metric"><span class="muted">Sackgassen</span><strong>${st.walls}</strong></div><div class="metric"><span class="muted">Joker verbraucht</span><strong>${st.jokers}/${state.config.jokers}</strong></div></div><button class="outline" data-action="history">🗺 Wegbuch ansehen</button><h2>Spieler</h2><table class="report-table"><thead><tr><th>Spieler</th><th class="num">Erstantworten</th><th class="num">Alle Antworten</th></tr></thead><tbody>${st.per.map(p=>`<tr><td>${esc(person(p.player))}</td><td class="num">${p.firstRight}/${p.first}</td><td class="num">${p.right}/${p.total}</td></tr>`).join('')}</tbody></table><h2>Fehlerkontrolle</h2><p>${st.corrected} korrigierte Erstantworten · ${st.returns} Rückkehrentscheidungen</p>${mistakes.length?`<div class="table-wrap"><table class="report-table"><thead><tr><th>Rechnung</th><th>Erste Antwort</th><th>Lösung</th></tr></thead><tbody>${mistakes.map(a=>`<tr><td>${formatQ(a.task)}</td><td>${a.value}<div class="no">${esc(verdict(a))}</div>${a.work?`<div class="work-copy">${esc(a.work)}</div>`:''}</td><td class="ok">${a.expected}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Keine falsche Erstantwort.</p>'}<div class="split"><button class="primary" data-action="copy">Bericht kopieren</button><button class="outline" data-action="download">Bericht speichern</button></div><button class="outline wide" data-action="new">Neue Runde</button><p class="notice" id="copyNotice" role="status"></p></div></div>`;}
+function reportText(){let st=E.stats(state),lines=['# mathLabyrinth – Spielbericht','',`- Ergebnis: ${state.reason==='exit'?'Ausgang gefunden':state.reason==='time'?'Zeit abgelaufen':'Spiel beendet'}`,`- Datum: ${new Date(state.startedAt).toISOString()}`,`- Klasse: ${state.config.grade}`,`- Spieldauer: ${fmt(st.seconds)} (Limit: ${state.config.duration} Min.)`,`- Antworten: ${st.right}/${st.attempts} richtig`,`- Erstantworten: ${st.firstRight}/${st.first} richtig`,`- Korrigierte Erstantworten: ${st.corrected} (Hilfen gesondert dokumentiert)`,`- Sackgassen: ${st.walls} (${st.uniqueWalls} unterschiedliche)`,`- Rückkehrentscheidungen: ${st.returns} (${st.returnSteps} Schritte)`,`- Joker genutzt: ${st.jokers}/${state.config.jokers}`,`- Freiwillige Aufgabenübernahmen: ${st.takeovers}`,'','## Aufgabenmix (gewünscht / Erstantworten)'];if(state.config.players===2&&state.config.playerShare!==undefined)lines.splice(6,0,'- Aufgabenverteilung: '+shareText(state.config.playerShare));let first=new Map();for(let a of state.attempts)if(!first.has(a.id))first.set(a.id,a);const shares=E.percentages(state.config.weights);for(let k of E.typesFor(state.config.grade)){let a=[...first.values()].filter(x=>x.type===k);lines.push(`- ${labels[k]}: ${percent(shares[k])} / ${a.length} Aufgaben (${a.filter(E.isCorrect).length} richtig)`);}lines.push('','## Spieler');for(let p of st.per)lines.push(`- Spieler ${p.player+1} (${state.config.avatars[p.player]}): ${p.right}/${p.total} Antworten richtig; ${p.firstRight}/${p.first} Erstantworten richtig.`);lines.push('','## Rechnungen','| Nr. | Spieler | Rechnung | Antwort | Lösung | Ergebnis | Joker | Rechenweg | Hinweis zum Rechenweg |','| --- | --- | --- | --- | --- | --- | --- | --- | --- |');for(let [i,a] of state.attempts.entries())lines.push(`| ${i+1} | ${a.player+1} | ${a.task} | ${a.value} | ${a.expected} | ${E.isCorrect(a)?'Richtig':'Falsch'} | ${a.helped?'Ja':'Nein'} | ${esc(a.work).replace(/\|/g,'\\|').replace(/\r?\n/g,'<br>')} | ${workNote(a)} |`);lines.push('','Für die Wertung zählt nur das Ergebnis. Hinweise zum Rechenweg helfen beim Üben. Unterstützung durch einen Mitspieler ist ohne zusätzliche Angabe nicht messbar.');return lines.join('\n');}
+function end(){let st=E.stats(state),win=state.reason==='exit';header.textContent='Spielauswertung';let first=new Map();for(let a of state.attempts)if(!first.has(a.id))first.set(a.id,a);let mistakes=[...first.values()].filter(a=>!E.isCorrect(a));app.innerHTML=`<div class="card">${scene(win?{art:5,title:'Der Ausgang'}:{art:E.node(state).art,title:E.node(state).title},state.config)}<div class="body stack"><h1>${win?'Geschafft!':state.reason==='time'?'Die Zeit ist um':'Runde beendet'}</h1><p>${win?'Der Nebel weicht. Ihr habt den Ausgang gefunden!':'Euer tatsächlicher Spielstand und die bisherigen Antworten bleiben erhalten.'}</p><div class="report-metrics"><div class="metric"><span class="muted">Spielzeit</span><strong>${fmt(st.seconds)}</strong></div><div class="metric"><span class="muted">Antworten richtig</span><strong>${st.right}/${st.attempts}</strong></div><div class="metric"><span class="muted">Sackgassen</span><strong>${st.walls}</strong></div><div class="metric"><span class="muted">Joker verbraucht</span><strong>${st.jokers}/${state.config.jokers}</strong></div></div><button class="outline" data-action="history">🗺 Wegbuch ansehen</button><h2>Spieler</h2><table class="report-table"><thead><tr><th>Spieler</th><th class="num">Erstantworten</th><th class="num">Alle Antworten</th></tr></thead><tbody>${st.per.map(p=>`<tr><td>${esc(person(p.player))}</td><td class="num">${p.firstRight}/${p.first}</td><td class="num">${p.right}/${p.total}</td></tr>`).join('')}</tbody></table><h2>Fehlerkontrolle</h2><p>${st.corrected} korrigierte Erstantworten · ${st.returns} Rückkehrentscheidungen</p>${mistakes.length?`<div class="table-wrap"><table class="report-table"><thead><tr><th>Rechnung</th><th>Erste Antwort</th><th>Lösung</th></tr></thead><tbody>${mistakes.map(a=>`<tr><td>${formatQ(a.task)}</td><td>${a.value}${a.work?`<div class="work-copy">${esc(a.work)}</div>`:''}</td><td class="ok">${a.expected}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Keine falsche Erstantwort.</p>'}${workSummary()}<div class="split"><button class="primary" data-action="copy">Bericht kopieren</button><button class="outline" data-action="download">Bericht speichern</button></div><button class="outline wide" data-action="new">Neue Runde</button><p class="notice" id="copyNotice" role="status"></p></div></div>`;}
 function render(){if(mode==='setup')wizard();else if(mode==='play')game();else end();}
 function start(){try{E.validate(config);save(CFG,config);let seed=new Uint32Array(1);if(window.crypto?.getRandomValues)crypto.getRandomValues(seed);else seed[0]=Date.now()>>>0;state=E.create(config,seed[0]);mode='play';takeover=false;persist();render();}catch(e){showDialog('Einstellungen',`<p>${esc(e.message)}</p>`);}}
 function finish(reason){E.finish(state,reason);persist();closeDialog();mode='end';render();}

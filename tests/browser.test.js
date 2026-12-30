@@ -84,7 +84,7 @@ for(const type of [chromium,webkit])test(type.name()+': guide, ranges, editable 
    return s.nodes[s.path.at(-1)].task;
   });
   const first=await task();
-  await page.locator('#result').fill(String(first.answer));
+  await page.locator('#result').fill(String(first.answer+1));
   await page.locator('button[type=submit]').click();
   assert.equal(await button('checkRoute').count(),0);
   while(await task()){
@@ -223,5 +223,36 @@ for(const type of [chromium,webkit])test(type.name()+': slider, live grade chang
   assert(await page.locator('#map-place [data-action=jump]').isVisible());
   await page.locator('[data-map=here]').click();
   assert.equal(await page.locator('#map-place [data-action=jump]').count(),0);
+ }finally{await browser?.close();server.close();}
+});
+
+for(const type of [chromium,webkit])test(type.name()+': school notation and end-only work feedback',async()=>{
+ const server=await startServer();
+ let browser;
+ try{
+  browser=await type.launch({headless:true});
+  const page=await browser.newPage();
+  await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  for(const work of ['40*3=120\n7*3=21','120\n+21\n----\n141','120+21=141','']){
+   await page.evaluate(()=>{
+    const key='mathLabyrinth.session.v1',E=window.MazeEngine;
+    const s=JSON.parse(localStorage.getItem(key))||E.create({...E.DEFAULT,deadEndLength:1},42);
+    Object.assign(E.node(s).task,{q:'47 × 3',type:'mul',answer:141,work:true});
+    localStorage.setItem(key,JSON.stringify(s));
+   });
+   await page.reload();
+   assert.equal(await page.locator('#work').isVisible(),true);
+   await page.locator('#work').fill(work);
+   await page.locator('#result').fill('141');
+   await page.locator('#answerForm button[type=submit]').click();
+   assert.equal(await page.getByText(/Hinweise zum Rechenweg/).count(),0);
+  }
+  const s=await page.evaluate(()=>JSON.parse(localStorage.getItem('mathLabyrinth.session.v1')));
+  assert.equal(s.path.at(-1),'m4');
+  await page.locator('[data-action=confirmEnd]').click();
+  await page.locator('[data-action=finish]').click();
+  await page.getByText('Hinweise zum Rechenweg (2)').click();
+  assert(await page.getByText(/Summe noch als letzte Zeile/).isVisible());
+  assert(await page.getByText('Keine falsche Erstantwort.').isVisible());
  }finally{await browser?.close();server.close();}
 });

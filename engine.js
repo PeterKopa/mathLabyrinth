@@ -13,7 +13,7 @@ const DEAD_ENDS={
  hard:{label:'Schwer',min:1,max:2},
  veryHard:{label:'Sehr schwer',min:0,max:3}
 };
-const DEFAULT={grade:5,weights:{...PRESETS[5]},addDigits:3,subDigits:2,mulMode:'both',divMode:'small',jokers:3,players:2,duration:40,deadEndLength:'medium',avatars:['🐼','🧙']};
+const DEFAULT={grade:5,weights:{...PRESETS[5]},addDigits:3,subDigits:2,mulMode:'both',divMode:'small',jokers:3,players:2,playerShare:50,duration:40,deadEndLength:'medium',avatars:['🐼','🧙']};
 function deadEndRange(key=DEFAULT.deadEndLength){
  if(Object.prototype.hasOwnProperty.call(DEAD_ENDS,key)&&typeof key==='string')return DEAD_ENDS[key];
  // Previously saved rounds keep their original distances.
@@ -44,12 +44,18 @@ function compatibleWeights(grade,weights){
  const filtered=gradeWeights(grade,weights);
  return totalWeight(filtered)?filtered:{...PRESETS[grade]};
 }
+function applyGrade(c){
+ if(c.grade===3)c.mulMode=c.divMode='small';
+ return c;
+}
 function validate(c){
  if(!c||![3,4,5].includes(c.grade)) throw Error('Bitte eine Klassenstufe wählen.');
  if(!c.weights||typesFor(c.grade).some(k=>!Number.isInteger(c.weights[k])||c.weights[k]<0||c.weights[k]>100))throw Error('Wählt Werte von 0 bis 100.');
  if(!totalWeight(gradeWeights(c.grade,c.weights)))throw Error('Wählt mindestens eine Rechenart.');
  if(![2,3].includes(c.addDigits)||![2,3].includes(c.subDigits)||!['small','large','both'].includes(c.mulMode)||!['small','large','both'].includes(c.divMode))throw Error('Bitte gültige Zahlenbereiche wählen.');
  if(!Number.isInteger(c.jokers)||c.jokers<0||c.jokers>3||![1,2].includes(c.players)||!Number.isInteger(c.duration)||c.duration<5||c.duration>40)throw Error('Bitte gültige Spieleinstellungen wählen.');
+ const share=c.playerShare??DEFAULT.playerShare;
+ if(!Number.isInteger(share)||share<0||share>100)throw Error('Bitte wählt eine Aufteilung zwischen 0 und 100 %.');
  deadEndRange(c.deadEndLength);
  return true;
 }
@@ -75,17 +81,24 @@ function schedule(weights,r,offset=0){
 function task(type,level,c,r){
  if(!typesFor(c.grade).includes(type))throw Error('Diese Rechenart ist für die gewählte Klasse nicht verfügbar.');
  const l=Math.max(1,Math.min(5,level));let a,b,q,answer,hint,work=false,kind=type;
- const small=mode=>mode==='small'||(mode==='both'&&r()<(c.grade===3?.85:c.grade===4?.75:.75));
+ const small=mode=>c.grade===3||mode==='small'||(mode==='both'&&r()<.75);
  switch(type){
  case 'add':{const max=10**c.addDigits-1,lim=Math.min(max,[0,39,99,199,499,999][l]);a=int(r,10,c.grade===3?Math.min(lim,995):lim);b=int(r,5,c.grade===3?Math.min(lim,1000-a):lim);q=`${a} + ${b}`;answer=a+b;hint='Zerlege die zweite Zahl in Hunderter, Zehner und Einer. Addiere sie nacheinander.';work=c.addDigits===3&&a>=100&&b>=100&&l>=4;break;}
  case 'sub':{const max=10**c.subDigits-1,lim=Math.min(max,[0,39,69,99,399,999][l]);a=int(r,12,lim);b=int(r,3,a);q=`${a} − ${b}`;answer=a-b;hint='Zerlege die zweite Zahl in Stellenwerte. Ziehe zuerst die größeren Stellen ab.';work=a>=100&&b>=100&&l>=4;break;}
- case 'mul':{const useSmall=small(c.mulMode);if(useSmall){a=int(r,l>=3?6:2,l>=3?9:Math.min(9,l+5));b=int(r,2,10);kind='mul-small';hint='Du kannst eine bekannte Einmaleinsaufgabe benutzen und dann die passende Anzahl ergänzen.';}else{const lim=c.grade===3?39:c.grade===4?99:l>=4?399:99;a=int(r,11,lim);b=int(r,2,c.grade===3?9:c.grade===4?19:l>=3?29:12);kind='mul-large';hint='Zerlege einen Faktor in Zehner und Einer. Addiere die Teilprodukte.';work=true;}q=`${a} × ${b}`;answer=a*b;break;}
- case 'div':{const useSmall=small(c.divMode);if(useSmall){b=int(r,2,10);answer=int(r,2,10);kind='div-small';}else{b=int(r,2,c.grade===3?9:c.grade===4?10:Math.min(25,5+l*4));answer=int(r,11,Math.min(c.grade===3?39:99,Math.floor(999/b)));kind='div-large';work=true;}a=b*answer;q=`${a} : ${b}`;hint='Suche die fehlende Zahl in der passenden Malaufgabe: Teiler × gesuchte Zahl = Ausgangszahl.';break;}
+ case 'mul':{const useSmall=small(c.mulMode);if(useSmall){a=int(r,l>=3?6:2,l>=3?9:Math.min(9,l+5));b=int(r,2,10);kind='mul-small';hint='Du kannst eine bekannte Einmaleinsaufgabe benutzen und dann die passende Anzahl ergänzen.';}else{const lim=c.grade===4?99:l>=4?399:99;a=int(r,11,lim);b=int(r,2,c.grade===4?19:l>=3?29:12);kind='mul-large';hint='Zerlege einen Faktor in Zehner und Einer. Addiere die Teilprodukte.';work=true;}q=`${a} × ${b}`;answer=a*b;break;}
+ case 'div':{const useSmall=small(c.divMode);if(useSmall){b=int(r,2,10);answer=int(r,2,10);kind='div-small';}else{b=int(r,2,c.grade===4?10:Math.min(25,5+l*4));answer=int(r,11,Math.min(99,Math.floor(999/b)));kind='div-large';work=true;}a=b*answer;q=`${a} : ${b}`;hint='Suche die fehlende Zahl in der passenden Malaufgabe: Teiler × gesuchte Zahl = Ausgangszahl.';break;}
  case 'pow':{const choices=l<=2?[[2,2],[3,2],[4,2],[2,3],[2,4]]:l===3?[[2,5],[3,3],[5,2],[6,2],[4,3]]:[[2,5],[3,4],[4,4],[5,3],[6,3],[7,3],[9,2]];[a,b]=choices[int(r,0,choices.length-1)];q=`${a}^${b}`;answer=a**b;hint='Die Hochzahl sagt, wie oft die Basis als Faktor vorkommt. Schreibe die Faktoren hintereinander.';work=b>=3&&l>=3;break;}
  case 'mix':{a=int(r,2,l<=2?4:6);b=int(r,2,l<=2?3:4);const x=int(r,2,l+5),y=int(r,2,l+4);if(l<=2){q=`(${x} + ${a}^${b}) × ${y}`;answer=(x+a**b)*y;}else{const z=int(r,2,Math.min(60,(x+a**b)*y));q=`(${x} + ${a}^${b}) × ${y} − ${z}`;answer=(x+a**b)*y-z;}hint='Rechne zuerst die Potenz in der Klammer, dann die Klammer und danach die übrigen Rechenarten.';work=true;break;}
  default:throw Error('Unbekannte Aufgabe');
  }
  return {type,kind,q,answer,hint,work,level:l};
+}
+// Two distinct corridors per fork. Any of the three headings can be
+// assigned to either outcome, so a direction never gives a verdict.
+function directions(r){
+ const names=['links','geradeaus','rechts'];
+ const pair=int(r,0,5),first=pair%3;
+ return {correctDir:names[first],wrongDir:names[(first+1+Math.floor(pair/3))%3]};
 }
 // Plan the next stretch from the round seed. Previously explored edges never move.
 function build(c,seed,start=0,defer=false){
@@ -96,7 +109,7 @@ function build(c,seed,start=0,defer=false){
  const {min,max}=deadEndRange(c.deadEndLength);
  let serial=start*32;
  function make(id,level,type,scene,yes,no){
-  nodes[id]={id,title:scene[0],art:scene[1],task:task(type,level,c,r),yes,no,correctDir:r()<.5?'links':'rechts'};
+  nodes[id]={id,title:scene[0],art:scene[1],task:task(type,level,c,r),yes,no,...directions(r)};
  }
  function sideBranch(id,remaining,level){
   if(!remaining){nodes[id]={id,title:'Steinmauer',art:4,wall:true};return;}
@@ -125,7 +138,7 @@ function enterBranch(s,n,id){
  const r=rnd(s.seed+s.visited.length*3571);
  const count=s.visited.filter(key=>key.startsWith('b')&&s.nodes[key].task).length;
  const choose=schedule(s.config.weights,rnd(s.seed+991),count);
- s.nodes[id]={id,task:{type:choose()},depth:depth-1,yes:id+'a',no:id+'b',correctDir:r()<.5?'links':'rechts'};
+ s.nodes[id]={id,task:{type:choose()},depth:depth-1,yes:id+'a',no:id+'b',...directions(r)};
  if(depth===1)for(const child of [id+'a',id+'b']){
   s.nodes[child]={id:child,title:'Steinmauer',art:4,wall:true};
  }
@@ -177,6 +190,7 @@ function changeRange(s,settings,replaceCurrent=false){
  if(s.finalTaskId)throw Error('Die letzte Aufgabe bleibt erhalten.');
  const c={...s.config};
  for(const k of rangeKeys)if(settings[k]!==undefined)c[k]=settings[k];
+ applyGrade(c);
  c.weights=compatibleWeights(c.grade,c.weights);
  validate(c);
  const n=node(s);
@@ -194,9 +208,19 @@ function changeRange(s,settings,replaceCurrent=false){
  if(replace)n.task=task(availableType(s,n),n.task.level,c,rnd(s.seed+Math.imul(s.visited.length,7919)));
  return !!replace;
 }
-function create(config,seed=Date.now(),now=Date.now()){let c=JSON.parse(JSON.stringify(config));validate(c);c.weights=gradeWeights(c.grade,c.weights);let b=build(c,seed,0,true);return {version:1,config:c,...b,path:['m0'],visited:['m0'],edges:[],assigned:{m0:0},attempts:[],helps:[],jokers:c.jokers,returns:0,returnSteps:0,walls:[],startedAt:now,endedAt:null,reason:null,lastDirection:null};}
+function create(config,seed=Date.now(),now=Date.now()){let c=JSON.parse(JSON.stringify(config));validate(c);applyGrade(c);c.weights=gradeWeights(c.grade,c.weights);let b=build(c,seed,0,true);return {version:1,config:c,...b,path:['m0'],visited:['m0'],edges:[],assigned:{m0:scheduledPlayer(c,0)},attempts:[],helps:[],jokers:c.jokers,returns:0,returnSteps:0,walls:[],startedAt:now,endedAt:null,reason:null,lastDirection:null};}
 function node(s){return s.nodes[s.path.at(-1)];}
-function assign(s,id){if(!s.nodes[id].task||id in s.assigned)return;let i=Object.keys(s.assigned).length;s.assigned[id]=s.config.players===2&&i%4===3?1:0;}
+// Round the cumulative target, so short runs stay within half a task of
+// the requested share. Retries and voluntary swaps never consume a turn.
+function scheduledPlayer(config,index){
+ if(config.players===1)return 0;
+ const share=config.playerShare??DEFAULT.playerShare;
+ return Math.round((index+1)*share/100)>Math.round(index*share/100)?0:1;
+}
+function assign(s,id){
+ if(!s.nodes[id].task||id in s.assigned)return;
+ s.assigned[id]=scheduledPlayer(s.config,Object.keys(s.assigned).length);
+}
 function remaining(s,now=Date.now()){return Math.max(0,Math.ceil((s.config.duration*60000-( (s.endedAt??now)-s.startedAt))/1000));}
 function finish(s,reason,now=Date.now()){
  if(s.endedAt===null){
@@ -218,7 +242,7 @@ function answer(s,value,player,work='',now=Date.now()){
  checkTime(s,now);let n=node(s);if(s.endedAt!==null||!n.task||exploredEnds(s).has(n.id))throw Error('An diesem Ort gibt es keine offene Aufgabe.');
  if(!/^\d+$/.test(String(value).trim())||!Number.isSafeInteger(Number(value)))throw Error('Bitte eine ganze Zahl eingeben.');
  if(n.task.work&&!String(work).trim())throw Error('Bitte notiere auch deinen Rechenweg.');
- let assigned=s.assigned[n.id];if(player!==assigned&&!(s.config.players===2&&assigned===1&&player===0))throw Error('Ungültiger Spieler.');
+ const assigned=s.assigned[n.id];if(!Number.isInteger(player)||player<0||player>=s.config.players)throw Error('Ungültiger Spieler.');
  const result=Number(value),workCheck=MathSteps.checkWork(n.task,work,result);
  const ok=result===n.task.answer&&workCheck?.valid!==false;
  const attempt={id:n.id,title:n.title,task:n.task.q,type:n.task.type,kind:n.task.kind,expected:n.task.answer,value:result,ok,workCheck,assigned,player,work:String(work).trim(),at:now,helped:s.helps.some(h=>h.id===n.id||h.target===n.id)};
@@ -229,7 +253,12 @@ function answer(s,value,player,work='',now=Date.now()){
  }
  const reviewEarlier=ok&&!!openMistake(s);
  let next=ok?n.yes:n.no;
- const dir=ok?n.correctDir:(n.correctDir==='links'?'rechts':'links');
+ // Keep previously explored forks from older saves exactly as travelled.
+ if(!n.wrongDir){
+  if(s.edges.some(e=>e.from===n.id))n.wrongDir=n.correctDir==='links'?'rechts':'links';
+  else Object.assign(n,directions(rnd(s.seed+s.visited.indexOf(n.id)*3571)));
+ }
+ const dir=ok?n.correctDir:n.wrongDir;
  // Older local saves have a fixed exit. Extend that route until the clock allows a win.
  if(ok&&next==='exit'&&(reviewEarlier||deadline(s)-now>exitWindow(s)))n.yes=next='m'+s.length;
  if(ok&&!reviewEarlier&&n.id.startsWith('m')&&!s.visited.includes(next)&&deadline(s)-now<=exitWindow(s)){
@@ -314,5 +343,5 @@ function help(s,mode='math',now=Date.now()){
  return result;
 }
 function stats(s){let first=new Map(),corrected=new Set();for(let a of s.attempts){if(!first.has(a.id))first.set(a.id,a);else if(!first.get(a.id).ok&&a.ok)corrected.add(a.id);}let per=[0,1].slice(0,s.config.players).map(p=>{let attempts=s.attempts.filter(a=>a.player===p),fst=[...first.values()].filter(a=>a.player===p);return {player:p,total:attempts.length,right:attempts.filter(a=>a.ok).length,first:fst.length,firstRight:fst.filter(a=>a.ok).length};});return {attempts:s.attempts.length,right:s.attempts.filter(a=>a.ok).length,first:first.size,firstRight:[...first.values()].filter(a=>a.ok).length,corrected:corrected.size,per,walls:s.walls.length,uniqueWalls:new Set(s.walls).size,returns:s.returns,returnSteps:s.returnSteps,jokers:s.config.jokers-s.jokers,takeovers:s.attempts.filter(a=>a.assigned!==a.player).length,seconds:Math.max(0,Math.floor(((s.endedAt??Date.now())-s.startedAt)/1000))};}
-const api={typesFor,gradeWeights,compatibleWeights,percentages,TYPES,LABEL,PRESETS,DEFAULT,DEAD_ENDS,deadEndRange,validate,rnd,task,build,create,node,remaining,finish,checkTime,answer,back,jump,journal,returnOptions,knownWall,exploredEnds,help,stats,exitWindow,changeRange,canReplace,openMistake,detour}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MazeEngine=api;
+const api={applyGrade,typesFor,gradeWeights,compatibleWeights,percentages,TYPES,LABEL,PRESETS,DEFAULT,DEAD_ENDS,deadEndRange,validate,rnd,task,build,create,node,remaining,finish,checkTime,answer,back,jump,journal,returnOptions,knownWall,exploredEnds,help,stats,exitWindow,changeRange,canReplace,openMistake,detour}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MazeEngine=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

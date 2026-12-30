@@ -13,10 +13,13 @@ Alternativ statisch hosten, z. B. lokal mit `python3 -m http.server 8000` im Rep
 ## Spiel
 
 - Die Spielanleitung auf der Startseite und während der Runde enthält Beispiele für Aufgaben und Rechenwege.
-- Allein oder zu zweit spielen. Bei zwei Spielern werden neue Aufgaben im Rhythmus 3 zu 1 zugeteilt. Spieler 1 darf Aufgaben des zweiten Spielers übernehmen.
+- Bei zwei Spielern gibt es im dritten Schritt einen **Regler für die Aufgabenverteilung**. Standardmäßig wechselt ihr euch ab (50/50). Bei 75/25 erhält Spieler 1 drei von vier neuen Aufgaben. Die Anteile lassen sich von 0 bis 100 % einstellen und werden mit der Konfiguration gespeichert.
+- Beide können jederzeit übernehmen. Die Eingaben bleiben beim Wechsel stehen. Für den Bericht zählt, wer die Antwort abgibt. Übernahmen und neue Versuche am selben Ort verändern die Reihenfolge der nächsten Aufgaben nicht. Spielt ihr allein, entfällt der Regler.
 - Rechnet und drückt „Nebel lichten“. Ihr seht eine Richtung. Die Zahl der weiteren Aufgaben bis zur Mauer wird pro Abzweig aus dem gewählten Bereich ausgelost. Bei einem erneuten Besuch bleibt sie gleich.
 - Nach einer richtigen Antwort prüft die App den bisherigen Weg beider Spieler. Ist noch ein früherer Fehler offen, erscheint sofort „Prüft gemeinsam eure früheren Rechnungen.“ Der kostenlose Hinweis verrät weder Ort noch Lösung. Pro Station zählt der letzte Versuch. Verlassene Wege zählen nicht.
-- Das **Wegbuch** vereint Karte und Tagebuch. Es zeigt Richtungen, besuchte Orte, Mauern und alle Versuche mit Rechenwegen. Tippt auf ↶, um direkt zu einer früheren Aufgabe zu springen. Auch mehrere Schritte zurück kosten keinen Joker. Sind beide Wege von einem Ort bis zur Mauer erkundet, könnt ihr von dort weiter zurückgehen, ohne dieselbe Aufgabe erneut einzugeben.
+- Das **Wegbuch** zeigt alle besuchten Stationen im Labyrinth. Die Fahne markiert den Start, der gelbe Ring euren Standort. Gold zeigt euren aktuellen Weg, Grau die früheren Wege. Eine Mauer markiert eine besuchte Sackgasse. Jede Station kann nach links, geradeaus oder nach rechts weiterführen. Die Richtung verrät keine Lösung.
+- Verschiebt die Karte mit der Maus oder dem Finger. Mit **Alles** seht ihr die ganze Strecke, mit **Standort** findet ihr zurück zu eurer Figur. Tippt auf eine Station für die Rechnung und die bisherigen Antworten. Unter **Alle Einträge** findet ihr das vollständige Tagebuch. Die Karte bleibt nach der Runde in der Auswertung verfügbar.
+- Mit ↶ könnt ihr kostenlos zu einem früheren Ort auf dem aktuellen Weg zurückspringen. Sind beide Wege von einem Ort bis zur Mauer erkundet, könnt ihr weiter zurückgehen, ohne dieselbe Aufgabe erneut einzugeben.
 - **0 bis 3 gemeinsame Joker**. Beim Rechnen zeigt ein Joker die Schritte zur aktuellen Aufgabe. Den letzten Schritt rechnet ihr selbst. An der Mauer zeigt ein Joker die Rechnung und eure Antwort am falschen Abzweig. Ihr könnt direkt dorthin zurückspringen.
 - Über **Zahlenbereich** könnt ihr während der Runde die Klassenstufe und Zahlenbereiche ändern. Die Änderung gilt für neue Aufgaben. Auf Wunsch ersetzt ihr auch die offene Aufgabe und löscht deren Entwurf. Bereits beantwortete Aufgaben und Aufgaben mit Joker bleiben erhalten.
 - **Abbrechen** führt nach Bestätigung zur Auswertung. Der Spielname oben links führt zur Startseite. Während des Spiels müsst ihr das Verlassen ohne Auswertung bestätigen.
@@ -65,17 +68,18 @@ Mit 0 schaltet ihr eine Rechenart aus. Mindestens eine muss eingeschaltet bleibe
 
 | Klasse | Rechenarten | Zahlenbereiche |
 | --- | --- | --- |
-| 3 | Addition, Subtraktion, Multiplikation, Division | Ergebnisse bis 1.000, bei der Multiplikation mindestens ein einstelliger Faktor oder die 10, Teiler bis 10 |
+| 3 | Addition, Subtraktion, Multiplikation, Division | Plus und Minus bis 1.000, kleines Einmaleins und passende Umkehraufgaben |
 | 4 | Alle vier Grundrechenarten | Auch zweistellige Faktoren, Teiler bis 10 |
 | 5 | Alle vier Grundrechenarten, Potenzen und Klammeraufgaben mit Potenzen | Auch größere Faktoren und Teiler |
 
-Die Auswahl für die Grundschule orientiert sich am [bayerischen LehrplanPLUS für Mathematik 3/4](https://www.lehrplanplus.bayern.de/fachlehrplan/grundschule/3/mathematik). Die feinere Abstufung der Zahlenbereiche zwischen Klasse 3 und 4 ist eine Spieleinstellung. Für Plus und Minus könnt ihr jeweils zwei- oder dreistellige Zahlen wählen. Bei Mal und Geteilt gibt es kleine, große oder gemischte Aufgaben. Alle Aufgaben haben nichtnegative Ergebnisse und Divisionen gehen ohne Rest auf.
+Die Auswahl für die Grundschule orientiert sich am [bayerischen LehrplanPLUS für Mathematik 3/4](https://www.lehrplanplus.bayern.de/fachlehrplan/grundschule/3/mathematik). Die feinere Abstufung der Zahlenbereiche zwischen Klasse 3 und 4 ist eine Spieleinstellung. Für Plus und Minus könnt ihr jeweils zwei- oder dreistellige Zahlen wählen. Die Auswahl für kleine, große oder gemischte Mal- und Geteiltaufgaben erscheint erst ab Klasse 4. Alle Aufgaben haben nichtnegative Ergebnisse und Divisionen gehen ohne Rest auf.
 
 Wenn ihr die Klasse während der Runde wechselt, werden die verbleibenden Rechenarten für neue Aufgaben anteilig neu verteilt. Fällt die ganze Auswahl weg, gilt die Voreinstellung der neuen Klasse. Bereits bearbeitete Aufgaben bleiben im Wegbuch erhalten.
 
 ## Architektur und Tests
 
 - `engine.js`: gewichteter Aufgabengenerator, mitwachsendes Labyrinth, Zustandsübergänge und Statistik.
+- `map.js` zeichnet nur tatsächlich erkundete Wege als interaktive SVG-Karte.
 - `math.js` prüft Rechnungen und erzeugt die Schritte für den Rechenjoker.
 - `app.js`, `index.html`, `style.css`: kompakte Browser-Oberfläche, Assistent, Wegbuch und Bericht.
 - `assets/scenes.jpg`: sechs lokal gespeicherte, eigens erstellte Abenteuerillustrationen.

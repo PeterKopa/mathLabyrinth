@@ -28,7 +28,7 @@ test('each difficulty produces all and only its specified distances',()=>{
  }
 });
 test('backtracking restores exact question and direction, and a correction opens a different route',()=>{let s=E.create(cfg({duration:10}),7,1000);let q=E.node(s).task.q;solve(s,false);let bad=s.lastDirection;let steps=1;while(!E.node(s).wall){solve(s,true);steps++;}assert(steps>=1&&steps<=3);let previous=steps;E.back(s,previous);assert.equal(E.node(s).task.q,q);solve(s,false);assert.equal(s.lastDirection,bad);E.back(s,1);solve(s,true);assert.notEqual(s.lastDirection,bad);assert.equal(E.node(s).id,'m1');assert.equal(E.stats(s).corrected,1);});
-test('correct uninterrupted route reaches real exit; solo and 75:25 assignment',()=>{for(let count of [1,2]){let s=E.create(cfg({players:count,duration:40}),9,1000);let i=0;while(!E.node(s).exit&&i<80){assert.equal(s.assigned[E.node(s).id],count===2&&i%4===3?1:0);solve(s,true,1000+(i+1)*30000);i++;}assert.equal(s.reason,'exit');assert.equal(i,79);assert.equal(E.stats(s).right,i);}});
+test('correct uninterrupted route reaches real exit; solo and 50:50 assignment',()=>{for(let count of [1,2]){let s=E.create(cfg({players:count,duration:40}),9,1000);let i=0;while(!E.node(s).exit&&i<80){assert.equal(s.assigned[E.node(s).id],i%count);solve(s,true,1000+(i+1)*30000);i++;}assert.equal(s.reason,'exit');assert.equal(i,79);assert.equal(E.stats(s).right,i);}});
 test('takeover does not change original assignment and retries keep it',()=>{let s=E.create(cfg({duration:20}),4,1000);for(let i=0;i<3;i++)solve(s);let n=E.node(s);assert.equal(s.assigned[n.id],1);E.answer(s,n.task.answer,0,n.task.q,1001);assert.equal(E.stats(s).takeovers,1);E.back(s);assert.equal(E.node(s).id,n.id);assert.equal(s.assigned[n.id],1);});
 test('zero weights never occur; subtraction nonnegative, division exact, modes and digit limits observed',()=>{for(let g of [3,4,5])for(let t of E.typesFor(g))for(let mode of ['small','large','both']){let c=cfg({grade:g,mulMode:mode,divMode:mode,addDigits:2,subDigits:2,weights:Object.fromEntries(E.TYPES.map(k=>[k,k===t?100:0]))});let m=E.build(c,17);for(let n of Object.values(m.nodes)){if(!n.task)continue;let q=n.task;assert.equal(q.type,t);assert(Number.isSafeInteger(q.answer)&&q.answer>=0);if(t==='sub'||t==='add')assert(q.q.split(/\D+/).filter(Boolean).every(v=>Number(v)<100));if(t==='div'){let [a,b]=q.q.split(' : ').map(Number);assert.equal(a/b,q.answer);assert.equal(a%b,0);if(mode==='small')assert(a<=100&&b<=10);}if(t==='mul'&&mode==='small')assert(q.q.split(' × ').map(Number).every(x=>x<=10));}}});
 test('requested weight mix approximated on direct route, zero means zero, deterministic seed',()=>{let c=cfg({duration:40}),a=E.build(c,42),b=E.build(c,42);assert.deepEqual(a,b);for(let k of E.TYPES){let count=Object.values(a.nodes).filter(n=>n.id.startsWith('m')&&n.task?.type===k).length;assert(Math.abs(count-a.length*c.weights[k]/100)<=1.1);}});
@@ -242,7 +242,7 @@ test('range changes apply to unseen tasks, with optional replacement and immutab
  E.back(s);assert(!E.changeRange(s,{grade:3},true));
  assert.equal(E.node(s).task.q,start);
  solve(s);assert.equal(E.node(s).task.kind,'mul-small');
- solve(s);assert.equal(E.node(s).task.kind,'mul-large');
+ solve(s);assert.equal(E.node(s).task.kind,'mul-small');
 });
 const M=require('../math.js');
 test('work checker supports powers, precedence, decomposition, inverse division and rejects unsafe input',()=>{
@@ -348,4 +348,133 @@ test('switching from grade 5 filters planned tasks and preserves completed ones'
    solve(s,true,10000+i*500);
   }
  }
+});
+
+test('grade 3 always uses the small multiplication table and its inverses',()=>{
+ const r=E.rnd(2026);
+ for(const type of ['mul','div']){
+  const c=cfg({grade:3,weights:mix({[type]:100}),mulMode:'large',divMode:'both'});
+  const s=E.create(c,12,1000);
+  assert.equal(s.config.mulMode,'small');assert.equal(s.config.divMode,'small');
+  for(let i=0;i<80;i++){
+   const t=E.task(type,5,c,r);
+   assert.equal(t.kind,type+'-small');
+   assert(t.answer<=100);
+   const other=E.task(type,5,{...c,grade:4,divMode:'large'},r);
+   assert.equal(other.kind,type+'-large');
+   if(type==='div')assert(Number(other.q.split(' : ')[1])<=10);
+  }
+  E.changeRange(s,{grade:4,mulMode:'large',divMode:'large'},true);
+  assert.equal(E.node(s).task.kind,type+'-large');
+  E.changeRange(s,{grade:3},true);
+  assert.equal(E.node(s).task.kind,type+'-small');
+ }
+});
+test('both players can take over, without shifting the next turn or earning credit for someone else',()=>{
+ const s=E.create(cfg({players:2}),42,0);
+ for(let i=0;i<8;i++){
+  const n=E.node(s);
+  assert.equal(s.assigned[n.id],i%2);
+  E.answer(s,n.task.answer,i<2?1-i:i%2,n.task.q,1000+i);
+ }
+ assert.equal(E.stats(s).takeovers,2);
+ assert.deepEqual(E.stats(s).per.map(p=>p.right),[4,4]);
+ assert.deepEqual(s.attempts.slice(0,2).map(a=>[a.assigned,a.player]),[[0,1],[1,0]]);
+ const solo=E.create(cfg({players:1}),44,0);
+ assert.throws(()=>E.answer(solo,3,1,E.node(solo).task.q,1000));
+});
+const MapView=require('../map.js');
+test('directions include straight ahead on either route, are distinct and persist on replay',()=>{
+ const directions=[new Set(),new Set()];
+ for(let seed=1;seed<60;seed++){
+  const s=E.create(cfg({deadEndLength:1}),seed,1000);
+  solve(s,false);const first=s.lastDirection;directions[0].add(first);
+  E.back(s);solve(s,false);assert.equal(s.lastDirection,first);
+  E.back(s);solve(s);assert.notEqual(s.lastDirection,first);
+  directions[1].add(s.lastDirection);
+  assert.equal(s.edges.length,2);
+ }
+ for(const set of directions)assert.deepEqual([...set].sort(),['geradeaus','links','rechts']);
+});
+test('old saves keep their original fork directions',()=>{
+ const s=E.create(cfg({deadEndLength:1}),23,1000);
+ delete E.node(s).wrongDir;
+ E.node(s).correctDir='links';
+ s.edges.push({from:'m0',to:'b0',dir:'rechts'});
+ solve(s,false);assert.equal(s.lastDirection,'rechts');
+ E.back(s);solve(s);assert.equal(s.lastDirection,'links');
+});
+test('map shows only explored places, preserves abandoned walls and never exposes a solution',()=>{
+ const s=E.create(cfg({deadEndLength:1}),45,1000);
+ const start=MapView.layout(s);
+ assert.equal(start.places.length,1);assert.equal(start.links.length,0);
+ solve(s,false);solve(s);
+ const wall=E.node(s).id;
+ E.back(s,2);solve(s);
+ const map=MapView.layout(s);
+ assert.equal(map.here.id,'m1');
+ assert.equal(map.places.length,4);
+ assert.equal(map.links.length,3);
+ assert.deepEqual(map.places.filter(p=>p.active).map(p=>p.id),s.path);
+ assert(map.places.some(p=>p.id===wall&&p.wall&&!p.active));
+ assert(!map.places.some(p=>p.id==='exit'));
+ const markup=MapView.markup(map);
+ assert.equal(markup.match(/data-place="/g).length,4);
+ assert(!/expected|correctDir|wrongDir|richtig|falsch|data-id="b/.test(markup));
+ assert.deepEqual(MapView.layout(JSON.parse(JSON.stringify(s))),map);
+});
+test('corridors match each heading and do not cross other stations on fully explored branches',()=>{
+ for(let seed=1;seed<=12;seed++){
+  const s=E.create(cfg({deadEndLength:3}),seed,1000);
+  function visit(){
+   if(E.node(s).wall)return;
+   for(const correct of [true,false]){
+    solve(s,correct);visit();E.back(s);
+   }
+  }
+  for(let i=0;i<5;i++){solve(s,false);visit();E.back(s);solve(s);}
+  const model=MapView.layout(s);
+  const taken=new Set();
+  for(const p of model.places){
+   const key=p.x+','+p.y;
+   assert(!taken.has(key));taken.add(key);
+  }
+  const spans=new Map();
+  for(const {from,to} of model.links){
+   const edge=s.edges.find(e=>e.to===to.id);
+   assert.equal(Math.sign(to.x-from.x),{links:-1,geradeaus:0,rechts:1}[edge.dir]);
+   assert(to.y<from.y);
+   const row=spans.get(from.y)||[];
+   const low=Math.min(from.x,to.x),high=Math.max(from.x,to.x);
+   for(const prev of row)if(prev.id!==from.id)assert(prev.high<low||prev.low>high);
+   row.push({id:from.id,low,high});spans.set(from.y,row);
+   for(const p of model.places)if(p.y===from.y&&p.id!==from.id)assert(p.x<low||p.x>high);
+  }
+ }
+});
+
+test('player slider assigns every ratio from 0 to 100 and keeps manual swaps separate',()=>{
+ assert.equal(E.DEFAULT.playerShare,50);
+ for(const bad of [-1,101,2.5,'51'])assert.throws(()=>E.validate(cfg({playerShare:bad})));
+ for(let share=0;share<=100;share++){
+  const s=E.create(cfg({playerShare:share}),27,0);
+  let count=0;
+  for(let i=0;i<100;i++){
+   const n=E.node(s),assigned=s.assigned[n.id];
+   if(assigned===0)count++;
+   assert(Math.abs(count-(i+1)*share/100)<=0.5);
+   E.answer(s,n.task.answer,1-assigned,n.task.q,i*1000);
+  }
+  assert.equal(count,share);
+  assert.equal(E.stats(s).takeovers,100);
+  assert.equal(E.stats(s).per[0].total,100-share);
+ }
+});
+test('detours count once, walls and retries do not consume a turn',()=>{
+ const s=E.create(cfg({playerShare:75,deadEndLength:1}),8,0);
+ solve(s,false);solve(s);
+ assert(E.node(s).wall);
+ E.back(s,2);solve(s);solve(s);
+ assert.deepEqual(Object.values(s.assigned),[0,0,1,0]);
+ assert.deepEqual(s.attempts.map(a=>a.assigned),[0,0,0,1]);
 });

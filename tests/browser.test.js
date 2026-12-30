@@ -4,7 +4,9 @@ const {chromium,webkit}=require('playwright');
 const root=path.resolve(__dirname,'..');
 function startServer(){return new Promise(resolve=>{let server=http.createServer((req,res)=>{let name=decodeURIComponent(new URL(req.url,'http://localhost').pathname);if(name==='/')name='/index.html';let p=path.join(root,name);if(!p.startsWith(root+path.sep)||!fs.existsSync(p)||!fs.statSync(p).isFile()){res.writeHead(404);res.end();return;}const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.jpg':'image/jpeg'};res.setHeader('Content-Type',mime[path.extname(p)]||'application/octet-stream');fs.createReadStream(p).pipe(res);});server.listen(0,'127.0.0.1',()=>resolve(server));});}
 for(const type of [chromium,webkit])test(`${type.name()}: compact UI, delayed wall, history, joker, reload and offline`,{timeout:60000},async()=>{
- let server=await startServer(),browser;try{browser=await type.launch({headless:true});let ctx=await browser.newContext({viewport:{width:1280,height:720}}),page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));await page.goto(`http://127.0.0.1:${server.address().port}/`);await page.locator('[data-action=grade][data-value="3"]').click();await page.getByText('Aufgaben wählen').click();await page.getByText('Spieleinstellungen').click();await page.locator('#duration').selectOption('10');await page.locator('#deadEndLength').selectOption('hard');await page.getByText('Labyrinth betreten').click();assert.equal(await page.locator('#result').count(),1);assert(await page.locator('.toolbar').boundingBox().then(b=>b.y+b.height<=720));const get=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('mathLabyrinth.session.v1')));async function submit(correct){let s=await get(),n=s.nodes[s.path.at(-1)];await page.locator('#result').fill(String(n.task.answer+(correct?0:1)));if(n.task.work)await page.locator('#work').fill(n.task.q);await page.locator('#answerForm button[type=submit]').click();return get();}let s=await submit(false);assert(!s.nodes[s.path.at(-1)].wall);let count=0;while(!s.nodes[s.path.at(-1)].wall){s=await submit(true);assert(++count<=2);}assert(count>=1);await page.locator('.wall-buttons [data-action=history]').click();assert(await page.locator('dialog').isVisible());await page.locator('dialog [data-action=jump][data-id=m0]').click();assert.equal((await get()).path.at(-1),'m0');await submit(true);await page.locator('[data-action=help]').first().click();await page.getByText('Rechenhilfe (1 Joker)').click();assert.equal((await get()).jokers,2);await page.getByText('Weiterspielen').click();await page.reload();assert.equal((await get()).jokers,2);await page.evaluate(()=>navigator.serviceWorker.ready);await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);await ctx.setOffline(true);await page.reload();assert(await page.locator('#result').isVisible());await ctx.setOffline(false);await page.getByText('Abbrechen',{exact:true}).click();await page.getByText('Ja, beenden').click();assert(await page.getByText('Runde beendet').isVisible());assert(!errors.length,errors.join('; '));let mobile=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});await mobile.goto(`http://127.0.0.1:${server.address().port}/`);await mobile.getByText('Aufgaben wählen').click();await mobile.getByText('Spieleinstellungen').click();await mobile.getByText('Labyrinth betreten').click();assert(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}finally{await browser?.close();server.close();}
+ let server=await startServer(),browser;try{browser=await type.launch({headless:true});let ctx=await browser.newContext({viewport:{width:1280,height:720}}),page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));await page.goto(`http://127.0.0.1:${server.address().port}/`);await page.locator('[data-action=grade][data-value="3"]').click();await page.getByText('Aufgaben wählen').click();await page.getByText('Spieleinstellungen').click();await page.locator('#duration').selectOption('10');await page.locator('#deadEndLength').selectOption('hard');await page.getByText('Labyrinth betreten').click();assert.equal(await page.locator('#result').count(),1);assert(await page.locator('.toolbar').boundingBox().then(b=>b.y+b.height<=720));const get=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('mathLabyrinth.session.v1')));async function submit(correct){let s=await get(),n=s.nodes[s.path.at(-1)];await page.locator('#result').fill(String(n.task.answer+(correct?0:1)));if(n.task.work)await page.locator('#work').fill(n.task.q);await page.locator('#answerForm button[type=submit]').click();return get();}let s=await submit(false);assert(!s.nodes[s.path.at(-1)].wall);let count=0;while(!s.nodes[s.path.at(-1)].wall){s=await submit(true);assert(++count<=2);}assert(count>=1);await page.locator('.wall-buttons [data-action=history]').click();assert(await page.locator('dialog').isVisible());await page.locator('[data-map=all]').click();
+  await page.locator('[data-place="1"]').click();
+  await page.locator('#map-place [data-action=jump][data-id=m0]').click();assert.equal((await get()).path.at(-1),'m0');await submit(true);await page.locator('[data-action=help]').first().click();await page.getByText('Rechenhilfe (1 Joker)').click();assert.equal((await get()).jokers,2);await page.getByText('Weiterspielen').click();await page.reload();assert.equal((await get()).jokers,2);await page.evaluate(()=>navigator.serviceWorker.ready);await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);await ctx.setOffline(true);await page.reload();assert(await page.locator('#result').isVisible());await ctx.setOffline(false);await page.getByText('Abbrechen',{exact:true}).click();await page.getByText('Ja, beenden').click();assert(await page.getByText('Runde beendet').isVisible());assert(!errors.length,errors.join('; '));let mobile=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});await mobile.goto(`http://127.0.0.1:${server.address().port}/`);await mobile.getByText('Aufgaben wählen').click();await mobile.getByText('Spieleinstellungen').click();await mobile.getByText('Labyrinth betreten').click();assert(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}finally{await browser?.close();server.close();}
 });
 
 for(const type of [chromium,webkit])test(`${type.name()}: recover from the repeated 50 × 11 dead end`,{timeout:60000},async()=>{
@@ -31,6 +33,8 @@ for(const type of [chromium,webkit])test(`${type.name()}: recover from the repea
   await page.locator('#result').fill('550');
   await page.locator('#answerForm button[type=submit]').click();
   await page.locator('[data-action=history]').click();
+  assert.equal(await page.locator('[data-place]').count(),4);
+  await page.locator('.all-places > summary').click();
   assert.equal(await page.locator('.journal-row').count(),2);
   assert.equal(await page.locator('.journal-row summary').textContent(),'2 Versuche');
   assert(!/54|richtig|falsch/i.test(await page.locator('#modalContent').innerText()));
@@ -42,7 +46,9 @@ for(const type of [chromium,webkit])test(`${type.name()}: recover from the repea
   await page.locator('#answerForm button[type=submit]').click();
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('mathLabyrinth.session.v1')).path.at(-1)),'m1');
   await page.locator('[data-action=history]').click();
-  await page.locator('dialog [data-action=jump][data-id=m0]').click();
+  await page.locator('[data-map=all]').click();
+  await page.locator('[data-place="1"]').click();
+  await page.locator('#map-place [data-action=jump][data-id=m0]').click();
   assert.equal(await page.locator('.formula').innerText(),'6 × 9');
  }finally{await browser?.close();server.close();}
 });
@@ -150,6 +156,7 @@ for(const type of [chromium,webkit])test(type.name()+': grade filters and live s
    assert.equal((await page.locator('#modalContent').innerText()).includes('2³'),grade===5);
    await action('close').click();
    await action('next').click();
+   assert.equal(await page.locator('#mulMode,#divMode').count(),grade===3?0:2);
    assert.equal(await page.locator('#weight-pow,#weight-mix').count(),grade===5?2:0);
    assert.equal(await page.locator('.weight').count(),grade===5?6:4);
    for(const field of await page.locator('.weight input[type=number]').all())await field.fill('0');
@@ -168,5 +175,50 @@ for(const type of [chromium,webkit])test(type.name()+': grade filters and live s
    assert.equal(await page.locator('#num-mul').inputValue(),'80');
    await action('prev').click();
   }
+ }finally{await browser?.close();server.close();}
+});
+
+for(const type of [chromium,webkit])test(type.name()+': slider, live grade changes and voluntary turns',async()=>{
+ const server=await startServer();
+ let browser;
+ try{
+  browser=await type.launch({headless:true});
+  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
+  await page.goto('http://127.0.0.1:'+server.address().port+'/');
+  const action=name=>page.locator('[data-action="'+name+'"]');
+  await action('next').click();await action('next').click();
+  const slider=page.locator('#playerShare');
+  assert.equal(await slider.inputValue(),'50');
+  await slider.press('ArrowRight');
+  assert.equal(await page.locator('#shareSecond').textContent(),'49 %');
+  await page.locator('#players').selectOption('1');assert.equal(await slider.count(),0);
+  await page.locator('#players').selectOption('2');assert.equal(await slider.inputValue(),'51');
+  await slider.press('ArrowLeft');
+  await action('start').click();
+  await action('range').click();
+  await page.locator('#range-grade').selectOption('3');
+  assert.equal(await page.locator('#range-mulMode,#range-divMode').count(),0);
+  await page.locator('#range-grade').selectOption('4');
+  assert.equal(await page.locator('#range-mulMode,#range-divMode').count(),2);
+  await action('close').click();
+  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('mathLabyrinth.session.v1')));
+  for(let i=0;i<2;i++){
+   const s=await saved(),t=s.nodes[s.path.at(-1)].task;
+   await page.locator('#result').fill(String(t.answer));
+   if(t.work)await page.locator('#work').fill(t.q);
+   await action('takeover').click();
+   assert.equal(await page.locator('#result').inputValue(),String(t.answer));
+   if(t.work)assert.equal(await page.locator('#work').inputValue(),t.q);
+   await page.locator('#answerForm button[type=submit]').click();
+   assert.equal((await saved()).attempts.at(-1).player,1-i);
+  }
+  await action('history').click();
+  assert.equal(await page.locator('[data-place]').count(),3);
+  assert(await page.evaluate(()=>document.querySelector('dialog').scrollWidth<=document.querySelector('dialog').clientWidth));
+  await page.locator('[data-map=all]').click();
+  await page.locator('[data-place="1"]').click();
+  assert(await page.locator('#map-place [data-action=jump]').isVisible());
+  await page.locator('[data-map=here]').click();
+  assert.equal(await page.locator('#map-place [data-action=jump]').count(),0);
  }finally{await browser?.close();server.close();}
 });

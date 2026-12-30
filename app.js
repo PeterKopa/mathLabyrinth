@@ -12,7 +12,7 @@ function setupConfig(c){
  const result={...clone(E.DEFAULT),...clone(c)};
  result.weights=E.compatibleWeights(result.grade,result.weights);
  if(typeof result.deadEndLength==='number')result.deadEndLength=E.DEFAULT.deadEndLength;
- return result;
+ return E.applyGrade(result);
 }
 const wallOptions=Object.entries(E.DEAD_ENDS).map(([key,{label,min,max}])=>[key,label+' ('+min+' bis '+max+')']);
 let config=clone(E.DEFAULT);
@@ -24,6 +24,7 @@ let state=load(STORAGE);if(!state||state.version!==1||!state.config||!state.node
 if(state){
  state.config.deadEndLength??=0;
  config=setupConfig(state.config);
+ E.applyGrade(state.config);
  state.config.weights={...config.weights};
 }
 let step=0,mode=state?(state.endedAt!==null?'end':'play'):'setup',takeover=false;
@@ -33,7 +34,12 @@ const person=(p,c=state?.config??config)=>`${c.avatars[p]} Spieler ${p+1}`;
 const jewels=()=>Array.from({length:state.config.jokers},(_,i)=>i<state.jokers?'💎':'◇').join(' ')||'0';
 const persist=()=>save(STORAGE,state);
 function scene(n,c,cls=''){return `<div class="scene s${n.art} ${cls}" role="img" aria-label="${esc(n.title)}"><div class="scene-title">${esc(n.title)}</div><div class="scene-heroes" aria-label="Spielfiguren">${c.avatars.slice(0,c.players).map(a=>`<span>${esc(a)}</span>`).join('')}</div></div>`;}
-function showDialog(title,html){modalTitle.textContent=title;modalContent.innerHTML=html;modal.scrollTop=0;if(state?.finalTaskId)lockNavigation();if(!modal.open)modal.showModal();}
+let clearMap;
+function removeMap(){
+ clearMap?.();clearMap=null;
+}
+modal.addEventListener('close',()=>{if(!modal.open)removeMap();});
+function showDialog(title,html){removeMap();modalTitle.textContent=title;modalContent.innerHTML=html;modal.scrollTop=0;if(state?.finalTaskId)lockNavigation();if(!modal.open)modal.showModal();}
 function closeDialog(){if(modal.open)modal.close();}
 document.getElementById('closeModal').addEventListener('click',closeDialog);
 function error(msg,id='error'){const d=document.getElementById(id);if(d)d.textContent=msg;}
@@ -43,7 +49,7 @@ function mixPanel(){
  const shares=E.percentages(config.weights);
  return `<div class="eyebrow">Schritt 2 von 3 · Klasse ${config.grade}</div>
   <h1>Aufgabenmix</h1>
-  <p class="muted">Je höher die Zahl, desto öfter übt ihr diese Rechenart. Mit 0 schaltet ihr sie aus. Wir rechnen eure Auswahl automatisch auf 100 % um.</p>
+  <p class="muted">Je größer die Zahl, desto öfter übt ihr. 0 schaltet die Rechenart aus.</p>
   <div class="weight-list">
    ${visibleTypes().map(k=>`<div class="weight">
     <label for="weight-${k}">${labels[k]}</label>
@@ -54,7 +60,7 @@ function mixPanel(){
   </div>
   <div class="total ${shares?'':'bad'}" id="total" role="status"><span>Verteilung im Spiel</span><strong id="sum">${shares?'100 %':'0 %'}</strong></div>
   <div class="form-error" id="error" role="alert">${shares?'':'Wählt mindestens eine Rechenart.'}</div>
-  <div class="settings-grid">${Object.entries(ranges).filter(([k])=>k!=='grade').map(([k,[label,opts]])=>selectField(k,label,opts)).join('')}</div>
+  <div class="settings-grid">${rangeFields(config.grade).filter(([k])=>k!=='grade').map(([k,[label,opts]])=>selectField(k,label,opts)).join('')}</div>
   <div class="config-actions"><button class="outline" data-action="prev">Zurück</button><button class="primary next" id="nextBtn" data-action="next" ${shares?'':'disabled'}>Spieleinstellungen</button></div>`;
 }
 function setGrade(g){config.grade=g;config.weights={...E.PRESETS[g]};config.addDigits=g===3?2:3;config.subDigits=g===5?2:g===3?2:3;config.mulMode=g===5?'both':'small';config.divMode=g===5?'both':'small';config.duration=g===3?10:g===4?20:40;render();}
@@ -64,8 +70,24 @@ function wizard(){
  header.textContent='Klasse 3–5';let inner='';
  if(step===0){inner=`<div class="eyebrow">Schritt 1 von 3</div><h1>Wählt euer Niveau</h1><p class="muted">Entdeckt gemeinsam den Weg aus dem Morgennebel.</p><div class="choice-grid">${[3,4,5].map(g=>`<button class="choice ${config.grade===g?'selected':''}" data-action="grade" data-value="${g}" aria-pressed="${config.grade===g}"><strong>Klasse ${g}</strong><small>${g===3?'Einmaleins und Grundrechnen':g===4?'Größere Zahlen und Division':'Potenzen und komplexere Aufgaben'}</small></button>`).join('')}</div><button class="primary wide" data-action="next">Aufgaben wählen</button><button class="outline" data-action="guide">So spielt ihr · mit Beispielen</button>`;}
  if(step===1)inner=mixPanel();
- if(step===2){inner=`<div class="eyebrow">Schritt 3 von 3</div><h1>Bereit fürs Abenteuer?</h1><div class="settings-grid">${selectField('duration','Spieldauer',Array.from({length:36},(_,i)=>[i+5,`${i+5} Minuten`]))}${selectField('deadEndLength','Aufgaben bis zur Mauer',wallOptions)}${selectField('jokers','Gemeinsame Joker',[[0,'Keine'],[1,'1 Joker'],[2,'2 Joker'],[3,'3 Joker']])}${selectField('players','Spielerzahl',[[1,'1 Spieler'],[2,'2 Spieler']])}<div class="field"><label>Aufgabenverteilung</label><p class="muted" id="distribution">${config.players===2?'Spieler 1: 75 % / Spieler 2: 25 %':'Spieler 1: 100 %'}</p></div></div><div id="avatarChoices">${avatarChoices()}</div><p class="muted">Für jeden falschen Abzweig wird eine Anzahl aus dem gewählten Bereich ausgelost. Die Spielzeit beginnt beim Betreten.</p><div class="config-actions"><button class="outline" data-action="prev">Zurück</button><button class="primary next" data-action="start">Labyrinth betreten</button></div>`;}
+ if(step===2){inner=`<div class="eyebrow">Schritt 3 von 3</div><h1>Bereit fürs Abenteuer?</h1><div class="settings-grid">${selectField('duration','Spieldauer',Array.from({length:36},(_,i)=>[i+5,`${i+5} Minuten`]))}${selectField('deadEndLength','Aufgaben bis zur Mauer',wallOptions)}${selectField('jokers','Gemeinsame Joker',[[0,'Keine'],[1,'1 Joker'],[2,'2 Joker'],[3,'3 Joker']])}${selectField('players','Spielerzahl',[[1,'1 Spieler'],[2,'2 Spieler']])}</div><div id="distribution">${distribution()}</div><div id="avatarChoices">${avatarChoices()}</div><p class="muted">Für jeden falschen Abzweig wird eine Anzahl aus dem gewählten Bereich ausgelost. Die Spielzeit beginnt beim Betreten.</p><div class="config-actions"><button class="outline" data-action="prev">Zurück</button><button class="primary next" data-action="start">Labyrinth betreten</button></div>`;}
  app.innerHTML=`<div class="card">${step===0?scene({art:0,title:'Das Nebellabyrinth'},config,'welcome'):''}<div class="body stack"><div class="stepbar" aria-label="Schritt ${step+1} von 3">${[0,1,2].map(x=>`<span class="${x<=step?'active':''}"></span>`).join('')}</div>${inner}</div></div>`;
+}
+function distribution(){
+ if(config.players!==2)return '';
+ const share=config.playerShare;
+ return `<div class="share-control">
+  <label for="playerShare">Aufgabenverteilung</label>
+  <div class="share-labels"><span>Spieler 1 <b id="shareFirst">${share} %</b></span><span>Spieler 2 <b id="shareSecond">${100-share} %</b></span></div>
+  <input id="playerShare" type="range" min="0" max="100" step="1" value="${share}" aria-valuetext="${shareText(share)}">
+ </div>`;
+}
+function shareText(share){return `Spieler 1 ${share} %, Spieler 2 ${100-share} %`;}
+function updateShare(input){
+ config.playerShare=Number(input.value);
+ document.getElementById('shareFirst').textContent=config.playerShare+' %';
+ document.getElementById('shareSecond').textContent=(100-config.playerShare)+' %';
+ input.setAttribute('aria-valuetext',shareText(config.playerShare));
 }
 function avatarChoices(){return Array.from({length:config.players},(_,i)=>`<div class="field" style="margin-bottom:10px"><label>Figur für Spieler ${i+1}</label><div class="avatars">${ICONS.map(a=>`<button class="avatar ${config.avatars[i]===a?'selected':''}" aria-label="Spieler ${i+1}: ${a}" aria-pressed="${config.avatars[i]===a}" data-action="avatar" data-player="${i}" data-value="${a}">${a}</button>`).join('')}</div></div>`).join('');}
 function updateTotal(){
@@ -82,14 +104,14 @@ let size=Math.max(0,Math.min(3,Number(load(SIZE))||0));
 function guide(){
  const grade=state?.config.grade??config.grade;
  showDialog('So spielt ihr',`<div class="stack guide">
-  <p>Ihr wacht im Morgennebel auf. Findet zusammen den Ausgang! Wer dran ist, rechnet. Der andere prüft mit. Spieler 1 darf auch für Spieler 2 übernehmen.</p>
+  <p>Ihr wacht im Morgennebel auf. Findet zusammen den Ausgang! Zu zweit teilt ihr die Aufgaben mit dem Regler auf. Bei 50 % wechselt ihr euch ab. Beide können jederzeit übernehmen.</p>
   <h3>1 · Löst eine Aufgabe</h3>
   <p>Tragt das Ergebnis ein und drückt „Nebel lichten“. Ihr seht einen Weg, aber keine Bewertung. Beispielaufgaben sind 6 × 9 = 54, 72 : 8 = 9 und ${grade===5?'2³ = 2 × 2 × 2 = 8':'83 − 47 = 36'}.</p>
   <h3>2 · Zeigt euren Rechenweg</h3>
   <div class="help-box">${grade===3?'Beispiel für 38 + 25<br>38 + 20 = 58<br>58 + 5 = 63':'Beispiel für 24 × 13<br>24 × 10 = 240<br>24 × 3 = 72<br>240 + 72 = 312'}</div>
   <p>Schreibt bei schweren Aufgaben eine Rechnung pro Zeile. Die letzte muss zum Ergebnis passen. Ihr könnt auch ${grade===5?'* für Mal, : für Geteilt und ^ für Hoch':'* für Mal und : für Geteilt'} tippen. Mit A− und A+ ändert ihr Schrift und Feldgröße.</p>
   <h3>3 · Findet den Weg zurück</h3>
-  <p>Wie viele Aufgaben nach einem falschen Abzweig bis zur Mauer kommen, hängt von eurer gewählten Stufe ab. Manchmal erinnert euch das Spiel ans Nachprüfen. Öffnet dann das Wegbuch und schaut euch die früheren Rechnungen an. Auch mehrere Schritte zurück sind kostenlos.</p>
+  <p>Wie viele Aufgaben nach einem falschen Abzweig bis zur Mauer kommen, hängt von eurer gewählten Stufe ab. Manchmal erinnert euch das Spiel ans Nachprüfen. Tippt im Wegbuch auf einen Ort auf der Karte, um die Rechnung zu sehen. Auch mehrere Schritte zurück sind kostenlos.</p>
   <p>💎 Ein gemeinsamer Joker zeigt euch beim Rechnen die Schritte. An einer Mauer zeigt er, wo ihr falsch abgebogen seid.</p>
   <h3>4 · Öffnet den Ausgang</h3>
   <p>Die Uhr läuft auch im Wegbuch und in Menüs weiter. Kurz vor Schluss öffnet eine richtige neue Aufgabe auf dem Hauptweg den Ausgang. Bei 0:00 dürft ihr die aktuelle Aufgabe in Ruhe fertig rechnen. Die Antwort zählt noch. Danach seht ihr die Auswertung.</p>
@@ -102,21 +124,32 @@ const ranges={
  mulMode:['Multiplikation',[['small','Kleines 1×1'],['large','Großes 1×1'],['both','Beides']]],
  divMode:['Division',[['small','Klein (bis 100)'],['large','Groß (bis 999)'],['both','Beides']]]
 };
+function rangeFields(grade){
+ return Object.entries(ranges).filter(([k])=>grade!==3||!['mulMode','divMode'].includes(k));
+}
+function rangeInputs(c){
+ return rangeFields(c.grade).map(([k,[label,opts]])=>`<div class="field"><label for="range-${k}">${label}</label><select id="range-${k}">${options(opts,c[k])}</select></div>`).join('');
+}
 function rangeMenu(){
  const n=E.node(state);
  const canReplace=E.canReplace(state);
- showDialog('Zahlenbereich ändern',`<div class="stack"><p>Ab der nächsten neuen Aufgabe gelten eure neuen Grenzen. Die Uhr läuft weiter. Bei einem Klassenwechsel bleiben nur passende Rechenarten im Mix. Falls keine übrig bleibt, gilt die Voreinstellung der Klasse.</p>
-  <div class="settings-grid">${Object.entries(ranges).map(([k,[label,opts]])=>`<div class="field"><label for="range-${k}">${label}</label><select id="range-${k}">${options(opts,state.config[k])}</select></div>`).join('')}</div>
+ showDialog('Zahlenbereich ändern',`<div class="stack"><p>Gilt für neue Aufgaben. Eure bisherigen Rechnungen bleiben erhalten.</p>
+  <div id="rangeFields" class="settings-grid">${rangeInputs(state.config)}</div>
   ${canReplace?`<label class="row"><input type="checkbox" id="replaceTask"> Auch die offene Aufgabe ${formatQ(n.task.q)} ersetzen und Eingabe löschen</label>`:'<p class="muted">Besuchte Aufgaben und Aufgaben mit Joker bleiben erhalten.</p>'}
   <button class="primary" data-action="applyRange">Übernehmen</button></div>`);
 }
-function applyRange(){
+function readRanges(){
  const values={};
  for(const k of Object.keys(ranges)){
-  const value=document.getElementById('range-'+k).value;
+  const input=document.getElementById('range-'+k);
+  if(!input)continue;
+  const value=input.value;
   values[k]=typeof state.config[k]==='number'?Number(value):value;
  }
- const replaced=E.changeRange(state,values,document.getElementById('replaceTask')?.checked);
+ return values;
+}
+function applyRange(){
+ const replaced=E.changeRange(state,readRanges(),document.getElementById('replaceTask')?.checked);
  config=setupConfig(state.config);save(CFG,config);persist();closeDialog();
  if(replaced)render();
 }
@@ -129,8 +162,12 @@ function resizeWork(delta){
  document.getElementById('bigger').disabled=size===3;
  field.focus({preventScroll:true});
 }
+function activePlayer(){
+ const assigned=state.assigned[E.node(state).id];
+ return takeover?1-assigned:assigned;
+}
 function currentTask(){
- const n=E.node(state),assigned=state.assigned[n.id],p=takeover&&assigned===1?0:assigned;
+ const n=E.node(state),p=activePlayer();
  const prev=state.attempts.slice().reverse().find(a=>a.id===n.id);
  const work=`<div class="work-area">
   <div class="row between"><label for="work">Rechenweg${n.task.work?'':' (freiwillig)'}</label>
@@ -139,7 +176,7 @@ function currentTask(){
   <textarea class="work-input" id="work" spellcheck="false" maxlength="2000" placeholder="Eine Rechnung pro Zeile" rows="${2+size*2}" style="font-size:${16+size*3}px" ${n.task.work?'required':''}>${esc(prev?.work)}</textarea></div>`;
  return `<form class="task-panel" id="answerForm">
   <div class="row between"><div class="active-player"><span>${esc(state.config.avatars[p])}</span> Spieler ${p+1} ist dran</div>
-   ${assigned===1?`<button type="button" class="quiet" data-action="takeover">${takeover?'Spieler 2 rechnet':'Spieler 1 übernimmt'}</button>`:''}</div>
+   ${state.config.players===2?`<button type="button" class="quiet" data-action="takeover">Spieler ${2-p} übernimmt</button>`:''}</div>
   <div class="formula" aria-label="${esc(n.task.q)}">${formatQ(n.task.q)}</div>
   ${prev?`<div class="muted">Bisherige Antwort: ${prev.value}</div>`:''}
   ${n.task.work?work:`<details ${prev?.work?'open':''}><summary>Rechenweg notieren</summary>${work}</details>`}
@@ -148,9 +185,9 @@ function currentTask(){
 }
 function switchPlayer(){
  takeover=!takeover;
- const p=takeover?0:1;
+ const p=activePlayer();
  document.querySelector('.active-player').innerHTML=`<span>${esc(state.config.avatars[p])}</span> Spieler ${p+1} ist dran`;
- document.querySelector('[data-action=takeover]').textContent=takeover?'Spieler 2 rechnet':'Spieler 1 übernimmt';
+ document.querySelector('[data-action=takeover]').textContent=`Spieler ${2-p} übernimmt`;
 }
 function stepLabel(count){return count===1?'1 Schritt zurück':count+' Schritte zurück';}
 function returnButtons(expanded){
@@ -163,10 +200,10 @@ function returnButtons(expanded){
 function game(){
  const n=E.node(state),known=E.knownWall(state),closed=!n.wall&&E.exploredEnds(state).has(n.id);
  const revisiting=!state.lastDirection&&state.attempts.some(a=>a.id===n.id);
- const direction=state.lastDirection?`Der Nebel lichtet sich nach ${state.lastDirection}. `:'';
+ const direction=state.lastDirection==='geradeaus'?'Der Weg führt geradeaus. ':state.lastDirection?`Der Weg führt nach ${state.lastDirection}. `:'';
  let narration=state.path.length===1?'Überall liegt Morgennebel. Eine Rechnung weist euch den Weg.':direction+DESC[n.art];
  if(revisiting)narration='Ihr könnt die Aufgabe neu rechnen oder weiter zurückgehen.';
- if(n.wall)narration=known?'Diese Mauer kennt ihr schon. Ihr könnt auch mehrere Schritte zurückgehen.':'Vor euch steht eine Steinmauer. Wohin möchtet ihr zurückgehen?';
+ if(n.wall)narration=direction+(known?'Diese Mauer kennt ihr schon.':'Vor euch steht eine Mauer. Wohin möchtet ihr zurückgehen?');
  if(closed)narration='Ihr habt beide Wege von hier bis zu einer Mauer erkundet. Geht weiter zurück.';
  const review=closed?`<div class="task-panel"><h3>${formatQ(n.task.q)}</h3><span>Letzte Antwort: ${state.attempts.slice().reverse().find(a=>a.id===n.id).value}</span></div>`:'';
  header.innerHTML='<span>⏱ <span id="headerTimer" class="timer"></span></span><button class="abort" data-action="confirmEnd">Abbrechen</button>';
@@ -192,29 +229,40 @@ function game(){
  if(result&&window.matchMedia('(pointer:fine)').matches&&!n.task.work)result.focus({preventScroll:true});
 }
 function history(){
+ const model=window.MazeMap.layout(state);
+ const number=new Map(model.places.map(p=>[p.id,p.number]));
  const {route,archive}=E.journal(state);
  const entries=new Map([...route,...archive].map(a=>[a.id,a]));
  const incoming=new Map(state.edges.map(e=>[e.to,e]));
  const active=new Set(state.path);
  const ends=E.exploredEnds(state);
  const here=E.node(state).id;
- function row(id){
+ function row(id,preview=false){
   const n=state.nodes[id],entry=entries.get(id),edge=incoming.get(id);
   const last=entry?.visits.at(-1),steps=entry?.steps;
-  const dir=edge?`${edge.dir==='links'?'↖ links':'↗ rechts'}${active.has(id)?'':' von '+esc(state.nodes[edge.from].title)}`:'Start';
+  const dir=edge?`${window.MazeMap.arrows[edge.dir]}${active.has(id)?'':' von '+esc(state.nodes[edge.from].title)}`:'Start';
   const visits=entry?.visits||[];
   const more=visits.length>1||last?.work?`<details><summary>${visits.length>1?visits.length+' Versuche':'Rechenweg'}</summary>
    <ol>${visits.map(a=>`<li>${esc(person(a.player))} · ${a.value}${a.work?`<div class="work-copy">${esc(a.work)}</div>`:''}</li>`).join('')}</ol></details>`:'';
-  const back=steps>0?`<button class="history-btn" data-action="jump" data-id="${esc(id)}" aria-label="${stepLabel(steps)} zu ${esc(n.title)}">↶ ${stepLabel(steps)}</button>`:id===here?'<span class="pill">Ihr seid hier</span>':'';
-  return `<li class="place ${entry?'journal-row':''} ${id===here?'here':''}">
-   <div><small>${dir}</small><strong>${n.wall?'🧱 Sackgasse':esc(n.title)}${!n.wall&&ends.has(id)?' · Wege erkundet':''}</strong>
+  const back=steps>0&&mode==='play'&&!state.finalTaskId?`<button class="history-btn" data-action="jump" data-id="${esc(id)}" aria-label="${stepLabel(steps)} zu ${esc(n.title)}">↶ ${stepLabel(steps)}</button>`:id===here?'<span class="pill">Ihr seid hier</span>':'';
+  return `<li class="place ${entry&&!preview?'journal-row':''} ${id===here?'here':''}">
+   <div><small>Nr. ${number.get(id)} · ${dir}</small><strong>${n.wall?'🧱 Sackgasse':esc(n.title)}${!n.wall&&ends.has(id)?' · Wege erkundet':''}</strong>
     ${n.task?formatQ(n.task.q):''}${last?` · ${esc(state.config.avatars[last.player])} Antwort: ${last.value}`:''}
     ${more}</div>${back}</li>`;
  }
  const old=state.visited.filter(id=>!active.has(id));
- showDialog('Wegbuch · Karte und Tagebuch',`<p class="muted">Die letzte Station steht oben. Mit ↶ kommt ihr zurück.</p>
-  <ol class="journal">${state.path.slice().reverse().map(row).join('')}</ol>
-  ${old.length?`<details class="journal-heading"><summary>Frühere Wege (${old.length} Orte)</summary><ul class="journal archive">${old.map(row).join('')}</ul></details>`:''}`);
+ showDialog('Wegbuch',`<div class="map-book">
+  ${window.MazeMap.markup(model)}
+  <p class="map-hint">Tippt auf eine Station, um die Rechnung zu sehen.</p>
+  <ul id="map-place" aria-live="polite"></ul>
+  <details class="all-places"><summary>Alle Einträge (${state.visited.length})</summary>
+   <ol class="journal">${state.path.slice().reverse().map(id=>row(id)).join('')}</ol>
+   ${old.length?`<h3>Frühere Wege</h3><ul class="journal archive">${old.map(id=>row(id)).join('')}</ul>`:''}
+  </details>
+ </div>`);
+ clearMap=window.MazeMap.attach(modalContent.querySelector('.maze-board'),model,p=>{
+  document.getElementById('map-place').innerHTML=row(p.id,true);
+ });
 }
 function helpMenu(){
  if(!state.jokers)return;
@@ -256,8 +304,8 @@ function confirmHome(){
   <button class="primary" data-action="close">Weiterspielen</button>
   <button class="outline" data-action="leave">Runde verlassen</button></div>`);
 }
-function reportText(){let st=E.stats(state),lines=['# mathLabyrinth – Spielbericht','',`- Ergebnis: ${state.reason==='exit'?'Ausgang gefunden':state.reason==='time'?'Zeit abgelaufen':'Spiel beendet'}`,`- Datum: ${new Date(state.startedAt).toISOString()}`,`- Klasse: ${state.config.grade}`,`- Spieldauer: ${fmt(st.seconds)} (Limit: ${state.config.duration} Min.)`,`- Antworten: ${st.right}/${st.attempts} richtig`,`- Erstantworten: ${st.firstRight}/${st.first} richtig`,`- Korrigierte Erstantworten: ${st.corrected} (Hilfen gesondert dokumentiert)`,`- Sackgassen: ${st.walls} (${st.uniqueWalls} unterschiedliche)`,`- Rückkehrentscheidungen: ${st.returns} (${st.returnSteps} Schritte)`,`- Joker genutzt: ${st.jokers}/${state.config.jokers}`,`- Freiwillige Aufgabenübernahmen: ${st.takeovers}`,'','## Aufgabenmix (gewünscht / Erstantworten)'];let first=new Map();for(let a of state.attempts)if(!first.has(a.id))first.set(a.id,a);const shares=E.percentages(state.config.weights);for(let k of E.typesFor(state.config.grade)){let a=[...first.values()].filter(x=>x.type===k);lines.push(`- ${labels[k]}: ${percent(shares[k])} / ${a.length} Aufgaben (${a.filter(x=>x.ok).length} richtig)`);}lines.push('','## Spieler');for(let p of st.per)lines.push(`- Spieler ${p.player+1} (${state.config.avatars[p.player]}): ${p.right}/${p.total} Antworten richtig; ${p.firstRight}/${p.first} Erstantworten richtig.`);lines.push('','## Rechnungen','| Nr. | Spieler | Rechnung | Antwort | Lösung | Ergebnis | Joker | Rechenweg |','| --- | --- | --- | --- | --- | --- | --- | --- |');for(let [i,a] of state.attempts.entries())lines.push(`| ${i+1} | ${a.player+1} | ${a.task} | ${a.value} | ${a.expected} | ${a.ok?'Richtig':'Fehler – '+verdict(a)} | ${a.helped?'Ja':'Nein'} | ${a.work.replace(/\|/g,'\\|').replace(/\r?\n/g,'; ')} |`);lines.push('','Geprüft werden Ergebnis, Gleichungen und der letzte Schritt. Unterstützung durch einen Mitspieler ist ohne zusätzliche Angabe nicht messbar.');return lines.join('\n');}
-function end(){let st=E.stats(state),win=state.reason==='exit';header.textContent='Spielauswertung';let first=new Map();for(let a of state.attempts)if(!first.has(a.id))first.set(a.id,a);let mistakes=[...first.values()].filter(a=>!a.ok);app.innerHTML=`<div class="card">${scene(win?{art:5,title:'Der Ausgang'}:{art:E.node(state).art,title:E.node(state).title},state.config)}<div class="body stack"><h1>${win?'Geschafft!':state.reason==='time'?'Die Zeit ist um':'Runde beendet'}</h1><p>${win?'Der Nebel weicht. Ihr habt den Ausgang gefunden!':'Euer tatsächlicher Spielstand und die bisherigen Antworten bleiben erhalten.'}</p><div class="report-metrics"><div class="metric"><span class="muted">Spielzeit</span><strong>${fmt(st.seconds)}</strong></div><div class="metric"><span class="muted">Antworten richtig</span><strong>${st.right}/${st.attempts}</strong></div><div class="metric"><span class="muted">Sackgassen</span><strong>${st.walls}</strong></div><div class="metric"><span class="muted">Joker verbraucht</span><strong>${st.jokers}/${state.config.jokers}</strong></div></div><h2>Spieler</h2><table class="report-table"><thead><tr><th>Spieler</th><th class="num">Erstantworten</th><th class="num">Alle Antworten</th></tr></thead><tbody>${st.per.map(p=>`<tr><td>${esc(person(p.player))}</td><td class="num">${p.firstRight}/${p.first}</td><td class="num">${p.right}/${p.total}</td></tr>`).join('')}</tbody></table><h2>Fehlerkontrolle</h2><p>${st.corrected} korrigierte Erstantworten · ${st.returns} Rückkehrentscheidungen</p>${mistakes.length?`<div class="table-wrap"><table class="report-table"><thead><tr><th>Rechnung</th><th>Erste Antwort</th><th>Lösung</th></tr></thead><tbody>${mistakes.map(a=>`<tr><td>${formatQ(a.task)}</td><td>${a.value}<div class="no">${esc(verdict(a))}</div>${a.work?`<div class="work-copy">${esc(a.work)}</div>`:''}</td><td class="ok">${a.expected}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Keine falsche Erstantwort.</p>'}<div class="split"><button class="primary" data-action="copy">Bericht kopieren</button><button class="outline" data-action="download">Bericht speichern</button></div><button class="outline wide" data-action="new">Neue Runde</button><p class="notice" id="copyNotice" role="status"></p></div></div>`;}
+function reportText(){let st=E.stats(state),lines=['# mathLabyrinth – Spielbericht','',`- Ergebnis: ${state.reason==='exit'?'Ausgang gefunden':state.reason==='time'?'Zeit abgelaufen':'Spiel beendet'}`,`- Datum: ${new Date(state.startedAt).toISOString()}`,`- Klasse: ${state.config.grade}`,`- Spieldauer: ${fmt(st.seconds)} (Limit: ${state.config.duration} Min.)`,`- Antworten: ${st.right}/${st.attempts} richtig`,`- Erstantworten: ${st.firstRight}/${st.first} richtig`,`- Korrigierte Erstantworten: ${st.corrected} (Hilfen gesondert dokumentiert)`,`- Sackgassen: ${st.walls} (${st.uniqueWalls} unterschiedliche)`,`- Rückkehrentscheidungen: ${st.returns} (${st.returnSteps} Schritte)`,`- Joker genutzt: ${st.jokers}/${state.config.jokers}`,`- Freiwillige Aufgabenübernahmen: ${st.takeovers}`,'','## Aufgabenmix (gewünscht / Erstantworten)'];if(state.config.players===2&&state.config.playerShare!==undefined)lines.splice(6,0,'- Aufgabenverteilung: '+shareText(state.config.playerShare));let first=new Map();for(let a of state.attempts)if(!first.has(a.id))first.set(a.id,a);const shares=E.percentages(state.config.weights);for(let k of E.typesFor(state.config.grade)){let a=[...first.values()].filter(x=>x.type===k);lines.push(`- ${labels[k]}: ${percent(shares[k])} / ${a.length} Aufgaben (${a.filter(x=>x.ok).length} richtig)`);}lines.push('','## Spieler');for(let p of st.per)lines.push(`- Spieler ${p.player+1} (${state.config.avatars[p.player]}): ${p.right}/${p.total} Antworten richtig; ${p.firstRight}/${p.first} Erstantworten richtig.`);lines.push('','## Rechnungen','| Nr. | Spieler | Rechnung | Antwort | Lösung | Ergebnis | Joker | Rechenweg |','| --- | --- | --- | --- | --- | --- | --- | --- |');for(let [i,a] of state.attempts.entries())lines.push(`| ${i+1} | ${a.player+1} | ${a.task} | ${a.value} | ${a.expected} | ${a.ok?'Richtig':'Fehler – '+verdict(a)} | ${a.helped?'Ja':'Nein'} | ${a.work.replace(/\|/g,'\\|').replace(/\r?\n/g,'; ')} |`);lines.push('','Geprüft werden Ergebnis, Gleichungen und der letzte Schritt. Unterstützung durch einen Mitspieler ist ohne zusätzliche Angabe nicht messbar.');return lines.join('\n');}
+function end(){let st=E.stats(state),win=state.reason==='exit';header.textContent='Spielauswertung';let first=new Map();for(let a of state.attempts)if(!first.has(a.id))first.set(a.id,a);let mistakes=[...first.values()].filter(a=>!a.ok);app.innerHTML=`<div class="card">${scene(win?{art:5,title:'Der Ausgang'}:{art:E.node(state).art,title:E.node(state).title},state.config)}<div class="body stack"><h1>${win?'Geschafft!':state.reason==='time'?'Die Zeit ist um':'Runde beendet'}</h1><p>${win?'Der Nebel weicht. Ihr habt den Ausgang gefunden!':'Euer tatsächlicher Spielstand und die bisherigen Antworten bleiben erhalten.'}</p><div class="report-metrics"><div class="metric"><span class="muted">Spielzeit</span><strong>${fmt(st.seconds)}</strong></div><div class="metric"><span class="muted">Antworten richtig</span><strong>${st.right}/${st.attempts}</strong></div><div class="metric"><span class="muted">Sackgassen</span><strong>${st.walls}</strong></div><div class="metric"><span class="muted">Joker verbraucht</span><strong>${st.jokers}/${state.config.jokers}</strong></div></div><button class="outline" data-action="history">🗺 Wegbuch ansehen</button><h2>Spieler</h2><table class="report-table"><thead><tr><th>Spieler</th><th class="num">Erstantworten</th><th class="num">Alle Antworten</th></tr></thead><tbody>${st.per.map(p=>`<tr><td>${esc(person(p.player))}</td><td class="num">${p.firstRight}/${p.first}</td><td class="num">${p.right}/${p.total}</td></tr>`).join('')}</tbody></table><h2>Fehlerkontrolle</h2><p>${st.corrected} korrigierte Erstantworten · ${st.returns} Rückkehrentscheidungen</p>${mistakes.length?`<div class="table-wrap"><table class="report-table"><thead><tr><th>Rechnung</th><th>Erste Antwort</th><th>Lösung</th></tr></thead><tbody>${mistakes.map(a=>`<tr><td>${formatQ(a.task)}</td><td>${a.value}<div class="no">${esc(verdict(a))}</div>${a.work?`<div class="work-copy">${esc(a.work)}</div>`:''}</td><td class="ok">${a.expected}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Keine falsche Erstantwort.</p>'}<div class="split"><button class="primary" data-action="copy">Bericht kopieren</button><button class="outline" data-action="download">Bericht speichern</button></div><button class="outline wide" data-action="new">Neue Runde</button><p class="notice" id="copyNotice" role="status"></p></div></div>`;}
 function render(){if(mode==='setup')wizard();else if(mode==='play')game();else end();}
 function start(){try{E.validate(config);save(CFG,config);let seed=new Uint32Array(1);if(window.crypto?.getRandomValues)crypto.getRandomValues(seed);else seed[0]=Date.now()>>>0;state=E.create(config,seed[0]);mode='play';takeover=false;persist();render();}catch(e){showDialog('Einstellungen',`<p>${esc(e.message)}</p>`);}}
 function finish(reason){E.finish(state,reason);persist();closeDialog();mode='end';render();}
@@ -284,11 +332,12 @@ function tick(){
  document.querySelector('#answerForm button[type=submit]').textContent='Abgeben';
  lockNavigation();
 }
-function submit(e){if(mode!=='play'||e.target.id!=='answerForm')return;e.preventDefault();let n=E.node(state),p=takeover&&state.assigned[n.id]===1?0:state.assigned[n.id];try{E.answer(state,document.getElementById('result').value,p,document.getElementById('work')?.value??'');persist();takeover=false;if(state.endedAt!==null)mode='end';render();}catch(err){if(state.endedAt!==null){persist();mode='end';render();}else error(err.message,'answerError');}}
+function submit(e){if(mode!=='play'||e.target.id!=='answerForm')return;e.preventDefault();const p=activePlayer();try{E.answer(state,document.getElementById('result').value,p,document.getElementById('work')?.value??'');persist();takeover=false;if(state.endedAt!==null)mode='end';render();}catch(err){if(state.endedAt!==null){persist();mode='end';render();}else error(err.message,'answerError');}}
 async function copyReport(){let report=reportText();try{await navigator.clipboard.writeText(report);error('Bericht kopiert.','copyNotice');}catch{let t=document.createElement('textarea');t.value=report;t.setAttribute('aria-label','Spielbericht');showDialog('Bericht kopieren','<p class="muted">Markierter Text: ⌘C oder Strg+C.</p>');modalContent.append(t);t.style.width='100%';t.style.height='300px';t.focus();t.select();}}
 function downloadReport(){let blob=new Blob([reportText()],{type:'text/markdown;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='mathLabyrinth-Bericht.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 document.addEventListener('submit',submit);
 document.addEventListener('input',e=>{
+ if(e.target.id==='playerShare')return updateShare(e.target);
  const k=e.target.dataset.weight;
  if(!k||!visibleTypes().includes(k))return;
  const value=Math.min(100,Math.max(0,Math.round(Number(e.target.value)||0)));
@@ -300,7 +349,14 @@ document.addEventListener('input',e=>{
 document.addEventListener('focusout',e=>{
  if(e.target.dataset.weight&&e.target.value==='')e.target.value=0;
 });
-document.addEventListener('change',e=>{let k=e.target.dataset.config;if(!k)return;config[k]=['addDigits','subDigits','jokers','players','duration'].includes(k)?Number(e.target.value):e.target.value;if(k==='players'){document.getElementById('avatarChoices').innerHTML=avatarChoices();document.getElementById('distribution').textContent=config.players===2?'Spieler 1: 75 % / Spieler 2: 25 %':'Spieler 1: 100 %';}});
+document.addEventListener('change',e=>{
+ if(e.target.id==='playerShare')return updateShare(e.target);
+ if(e.target.id==='range-grade'){
+  document.getElementById('rangeFields').innerHTML=rangeInputs({...state.config,...readRanges()});
+  document.getElementById('range-grade').focus();
+  return;
+ }
+ let k=e.target.dataset.config;if(!k)return;config[k]=['addDigits','subDigits','jokers','players','duration'].includes(k)?Number(e.target.value):e.target.value;if(k==='players'){document.getElementById('avatarChoices').innerHTML=avatarChoices();document.getElementById('distribution').innerHTML=distribution();}});
 document.addEventListener('click',e=>{let b=e.target.closest('button[data-action]');if(!b||b.disabled)return;if(mode==='play'&&!E.remaining(state)){tick();if(mode!=='play'||b.disabled)return;}let a=b.dataset.action,v=b.dataset.value;switch(a){case 'grade':setGrade(Number(v));break;case 'next':if(step===1&&!E.percentages(config.weights))return;step++;render();break;case 'prev':step--;render();break;case 'avatar':config.avatars[Number(b.dataset.player)]=v;document.getElementById('avatarChoices').innerHTML=avatarChoices();break;case 'start':start();break;case 'back':E.back(state,Number(v));persist();takeover=false;closeDialog();render();break;case 'jump':try{E.jump(state,b.dataset.id);persist();takeover=false;closeDialog();render();}catch(err){showDialog('Hinweis',`<p>${esc(err.message)}</p>`);}break;case 'checkRoute':case 'history':history();break;case 'guide':guide();break;
  case 'range':rangeMenu();break;
  case 'applyRange':applyRange();break;

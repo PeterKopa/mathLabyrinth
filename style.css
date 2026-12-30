@@ -59,3 +59,36 @@
  .weight input[type=range]{grid-column:1/-1;grid-row:2;margin:0}
  .weight-list{gap:8px}
 }
+
+/* Wegbuch */
+.map-book{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.maze-board{background:#204b42;border-radius:15px;overflow:hidden}
+.maze{display:block;width:100%;height:clamp(210px,42vh,410px);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.maze:active{cursor:grabbing}
+.maze [data-place]{cursor:pointer;outline:none}
+.maze [data-place]:focus-visible .focus-ring,.maze .selected .focus-ring{stroke:white;stroke-width:2;stroke-dasharray:4 4}
+.map-tools{display:grid;grid-template-columns:44px 44px auto auto;gap:5px;padding:6px;background:#183b34}
+.map-tools button{border-radius:8px;min-height:38px;color:#fffbef;background:#31584e;padding:4px;font-size:14px}
+.map-tools button:nth-child(-n+2){font-size:21px}
+.map-key{display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap;font-size:13px;font-weight:650}
+.map-key i{display:inline-block;width:19px;height:9px;border-radius:3px;margin-right:5px;background:#ffe5a7;border:1px solid #b4893d}
+.map-key span:nth-child(2) i{background:#d1dcd5;border-color:#829491}
+.map-hint{font-size:13px;color:var(--muted);text-align:center}
+#map-place{list-style:none;padding:0;margin:0;background:#f1f5ee;border:1px solid var(--line);border-radius:12px}
+#map-place .place{border:none;margin:0;padding:9px 12px}
+#map-place .place:before{display:none}
+.all-places>summary{cursor:pointer;font-size:14px;color:var(--green);font-weight:750;padding:9px 2px}
+@media(max-width:520px){
+ dialog{padding:13px}
+ .map-key{gap:9px;font-size:12px}
+ .map-tools{grid-template-columns:38px 38px auto auto}
+ .map-tools button{font-size:13px}
+ .map-hint{font-size:12px}
+ .map-book{gap:7px}
+}
+#distribution:empty{display:none}
+.share-control{display:grid;gap:6px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#f1f5ee}
+.share-control label{font-size:14px;font-weight:750}
+.share-labels{display:flex;justify-content:space-between;font-size:14px;color:var(--forest);font-variant-numeric:tabular-nums}
+.share-labels b{margin-left:3px}
+#playerShare{margin:0;min-height:28px;cursor:pointer}

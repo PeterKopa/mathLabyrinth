@@ -13,7 +13,7 @@ const DEAD_ENDS={
  hard:{label:'Schwer',min:1,max:2},
  veryHard:{label:'Sehr schwer',min:0,max:3}
 };
-const DEFAULT={grade:5,weights:{...PRESETS[5]},addDigits:3,subDigits:2,mulMode:'both',divMode:'small',jokers:3,players:2,playerShare:50,duration:40,deadEndLength:'medium',avatars:['🐼','🧙']};
+const DEFAULT={grade:5,weights:{...PRESETS[5]},addDigits:3,subDigits:2,mulMode:'both',divMode:'small',divRest:'none',jokers:3,players:2,playerShare:50,duration:40,deadEndLength:'medium',avatars:['🐼','🧙']};
 function deadEndRange(key=DEFAULT.deadEndLength){
  if(Object.prototype.hasOwnProperty.call(DEAD_ENDS,key)&&typeof key==='string')return DEAD_ENDS[key];
  // Previously saved rounds keep their original distances.
@@ -45,14 +45,14 @@ function compatibleWeights(grade,weights){
  return totalWeight(filtered)?filtered:{...PRESETS[grade]};
 }
 function applyGrade(c){
- if(c.grade===3)c.mulMode=c.divMode='small';
+ if(c.grade===3){c.mulMode=c.divMode='small';c.divRest='none';}
  return c;
 }
 function validate(c){
  if(!c||![3,4,5].includes(c.grade)) throw Error('Bitte eine Klassenstufe wählen.');
  if(!c.weights||typesFor(c.grade).some(k=>!Number.isInteger(c.weights[k])||c.weights[k]<0||c.weights[k]>100))throw Error('Wählt Werte von 0 bis 100.');
  if(!totalWeight(gradeWeights(c.grade,c.weights)))throw Error('Wählt mindestens eine Rechenart.');
- if(![2,3].includes(c.addDigits)||![2,3].includes(c.subDigits)||!['small','large','both'].includes(c.mulMode)||!['small','large','both'].includes(c.divMode))throw Error('Bitte gültige Zahlenbereiche wählen.');
+ if(!['none','with'].includes(c.divRest??'none')||![2,3].includes(c.addDigits)||![2,3].includes(c.subDigits)||!['small','large','both'].includes(c.mulMode)||!['small','large','both'].includes(c.divMode))throw Error('Bitte gültige Zahlenbereiche wählen.');
  if(!Number.isInteger(c.jokers)||c.jokers<0||c.jokers>3||![1,2].includes(c.players)||!Number.isInteger(c.duration)||c.duration<5||c.duration>40)throw Error('Bitte gültige Spieleinstellungen wählen.');
  const share=c.playerShare??DEFAULT.playerShare;
  if(!Number.isInteger(share)||share<0||share>100)throw Error('Bitte wählt eine Aufteilung zwischen 0 und 100 %.');
@@ -80,18 +80,29 @@ function schedule(weights,r,offset=0){
 }
 function task(type,level,c,r){
  if(!typesFor(c.grade).includes(type))throw Error('Diese Rechenart ist für die gewählte Klasse nicht verfügbar.');
- const l=Math.max(1,Math.min(5,level));let a,b,q,answer,hint,work=false,kind=type;
+ const l=Math.max(1,Math.min(5,level));let a,b,q,answer,hint,remainder,work=false,kind=type;
  const small=mode=>c.grade===3||mode==='small'||(mode==='both'&&r()<.75);
  switch(type){
  case 'add':{const max=10**c.addDigits-1,lim=Math.min(max,[0,39,99,199,499,999][l]);a=int(r,10,c.grade===3?Math.min(lim,995):lim);b=int(r,5,c.grade===3?Math.min(lim,1000-a):lim);q=`${a} + ${b}`;answer=a+b;hint='Zerlege die zweite Zahl in Hunderter, Zehner und Einer. Addiere sie nacheinander.';work=c.addDigits===3&&a>=100&&b>=100&&l>=4;break;}
  case 'sub':{const max=10**c.subDigits-1,lim=Math.min(max,[0,39,69,99,399,999][l]);a=int(r,12,lim);b=int(r,3,a);q=`${a} − ${b}`;answer=a-b;hint='Zerlege die zweite Zahl in Stellenwerte. Ziehe zuerst die größeren Stellen ab.';work=a>=100&&b>=100&&l>=4;break;}
  case 'mul':{const useSmall=small(c.mulMode);if(useSmall){a=int(r,l>=3?6:2,l>=3?9:Math.min(9,l+5));b=int(r,2,10);kind='mul-small';hint='Du kannst eine bekannte Einmaleinsaufgabe benutzen und dann die passende Anzahl ergänzen.';}else{const lim=c.grade===4?99:l>=4?399:99;a=int(r,11,lim);b=int(r,2,c.grade===4?19:l>=3?29:12);kind='mul-large';hint='Zerlege einen Faktor in Zehner und Einer. Addiere die Teilprodukte.';work=true;}q=`${a} × ${b}`;answer=a*b;break;}
- case 'div':{const useSmall=small(c.divMode);if(useSmall){b=int(r,2,10);answer=int(r,2,10);kind='div-small';}else{b=int(r,2,c.grade===4?10:Math.min(25,5+l*4));answer=int(r,11,Math.min(99,Math.floor(999/b)));kind='div-large';work=true;}a=b*answer;q=`${a} : ${b}`;hint='Suche die fehlende Zahl in der passenden Malaufgabe: Teiler × gesuchte Zahl = Ausgangszahl.';break;}
+ case 'div':{
+  const useSmall=small(c.divMode),withRest=c.grade!==3&&c.divRest==='with';
+  const limit=useSmall?100:999;
+  b=int(r,2,useSmall||c.grade===4?10:Math.min(25,5+l*4));
+  const maximum=Math.floor((limit-(withRest?1:0))/b);
+  answer=int(r,useSmall?2:11,Math.min(useSmall?10:99,maximum));
+  if(withRest)remainder=int(r,1,Math.min(b-1,limit-b*answer));
+  kind=useSmall?'div-small':'div-large';work=!useSmall;
+  a=b*answer+(remainder??0);q=`${a} : ${b}`;
+  hint=withRest?'Suche das größte Vielfache des Teilers, das noch passt. Was bleibt übrig?':'Suche die fehlende Zahl in der passenden Malaufgabe: Teiler × gesuchte Zahl = Ausgangszahl.';
+  break;
+ }
  case 'pow':{const choices=l<=2?[[2,2],[3,2],[4,2],[2,3],[2,4]]:l===3?[[2,5],[3,3],[5,2],[6,2],[4,3]]:[[2,5],[3,4],[4,4],[5,3],[6,3],[7,3],[9,2]];[a,b]=choices[int(r,0,choices.length-1)];q=`${a}^${b}`;answer=a**b;hint='Die Hochzahl sagt, wie oft die Basis als Faktor vorkommt. Schreibe die Faktoren hintereinander.';work=b>=3&&l>=3;break;}
  case 'mix':{a=int(r,2,l<=2?4:6);b=int(r,2,l<=2?3:4);const x=int(r,2,l+5),y=int(r,2,l+4);if(l<=2){q=`(${x} + ${a}^${b}) × ${y}`;answer=(x+a**b)*y;}else{const z=int(r,2,Math.min(60,(x+a**b)*y));q=`(${x} + ${a}^${b}) × ${y} − ${z}`;answer=(x+a**b)*y-z;}hint='Rechne zuerst die Potenz in der Klammer, dann die Klammer und danach die übrigen Rechenarten.';work=true;break;}
  default:throw Error('Unbekannte Aufgabe');
  }
- return {type,kind,q,answer,hint,work,level:l};
+ return {type,kind,q,answer,hint,work,level:l,...(remainder?{remainder}:{})};
 }
 // Two distinct corridors per fork. Any of the three headings can be
 // assigned to either outcome, so a direction never gives a verdict.
@@ -180,7 +191,7 @@ function availableType(s,n){
  const index=main?Number(n.id.slice(1)):s.visited.filter(id=>id.startsWith('b')).length;
  return schedule(s.config.weights,rnd(s.seed+(main?0:991)),index)();
 }
-const rangeKeys=['addDigits','subDigits','mulMode','divMode','grade'];
+const rangeKeys=['addDigits','subDigits','mulMode','divMode','divRest','grade'];
 function canReplace(s){
  const n=node(s);
  return !s.finalTaskId&&!!n.task&&!s.attempts.some(a=>a.id===n.id)&&!s.helps.some(h=>h.id===n.id||h.target===n.id);
@@ -238,13 +249,18 @@ function checkTime(s,now=Date.now()){
  else finish(s,'time',now);
  return s;
 }
-function answer(s,value,player,work='',now=Date.now()){
+function answer(s,value,player,work='',now=Date.now(),rest){
  checkTime(s,now);let n=node(s);if(s.endedAt!==null||!n.task||exploredEnds(s).has(n.id))throw Error('An diesem Ort gibt es keine offene Aufgabe.');
- if(!/^\d+$/.test(String(value).trim())||!Number.isSafeInteger(Number(value)))throw Error('Bitte eine ganze Zahl eingeben.');
+ const whole=v=>/^\d+$/.test(String(v).trim())&&Number.isSafeInteger(Number(v));
+ if(!whole(value))throw Error('Bitte eine ganze Zahl eingeben.');
+ const withRest=n.task.remainder!==undefined;
+ if(withRest&&!whole(rest))throw Error('Tragt auch den Rest ein.');
  const assigned=s.assigned[n.id];if(!Number.isInteger(player)||player<0||player>=s.config.players)throw Error('Ungültiger Spieler.');
- const result=Number(value),workCheck=MathSteps.reviewWork(n.task,work,result);
- const ok=result===n.task.answer;
- const attempt={id:n.id,title:n.title,task:n.task.q,type:n.task.type,kind:n.task.kind,expected:n.task.answer,value:result,ok,workCheck,assigned,player,work:String(work).trim()?String(work):'',at:now,helped:s.helps.some(h=>h.id===n.id||h.target===n.id)};
+ const result=Number(value),workCheck=MathSteps.reviewWork(n.task,work,result,withRest?Number(rest):undefined);
+ const entered=withRest?`${result} Rest ${Number(rest)}`:result;
+ const expected=withRest?`${n.task.answer} Rest ${n.task.remainder}`:n.task.answer;
+ const ok=entered===expected;
+ const attempt={id:n.id,title:n.title,task:n.task.q,type:n.task.type,kind:n.task.kind,expected,value:entered,ok,workCheck,assigned,player,work:String(work).trim()?String(work):'',at:now,helped:s.helps.some(h=>h.id===n.id||h.target===n.id)};
  // The last submission is graded normally, without opening another location.
  if(s.finalTaskId){
   s.attempts.push(attempt);

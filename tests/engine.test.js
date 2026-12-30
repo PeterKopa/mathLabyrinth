@@ -295,6 +295,7 @@ test('vertical addition and subtraction work alone or below partial products',()
  assert.deepEqual(M.checkWork(t,parts+'120\n+21\n----\n140',141).errors,[6]);
  assert.equal(M.reviewWork(t,'120\n+21\n----',141).issue,'format');
  assert.equal(M.reviewWork(t,parts+'120+21=141',141).valid,true);
+ assert(M.checkWork(t,parts+'Ergebnis: 141',141).valid);
 });
 test('a wrong number still takes a detour even with correct column work',()=>{
  const s=E.create(cfg({deadEndLength:1}),17,0);
@@ -594,7 +595,8 @@ test('work feedback appears only in the summary and copyable report',()=>{
  handlers.click({target:{closest:()=>({dataset:{action:'copy'}})}});
  assert.match(report,/Antworten: 3\/3 richtig/);
  assert.match(report,/141 \| 141 \| Richtig .*Summe noch als letzte Zeile/);
- assert.match(report,/120<br>\+21<br>----<br>141 \|  \|/);
+ assert.match(report,/`{3}text\n120\n\+21\n----\n141\n`{3}/);
+ assert.match(report,/Rechenschritte stimmen/);
  assert.match(report,/konnte den Rechenweg nicht lesen/);
 });
 test('school notation and standard notation give equivalent work checks',()=>{
@@ -609,4 +611,159 @@ test('school notation and standard notation give equivalent work checks',()=>{
  ]){
   for(const work of examples)assert(M.checkWork({type,q,work:true},work,result).valid,work);
  }
+});
+
+const divisionExample='156 : 3 = 52\n-15\n---\n  06\n  -6\n  --\n   0';
+test('standard and shifted partial products work in both directions and flag an incorrect row',()=>{
+ const t={q:'24 × 13',type:'mul',work:true};
+ for(const text of ['24 · 13\n-------\n    24\n     72\n-------\n    312',
+  '   24\n × 13\n-----\n   72\n  240\n-----\n  312','24\n*13\n---\n 72\n+24\n---\n312']){
+  assert(M.checkWork(t,text,312).valid,text);
+ }
+ assert.deepEqual(M.checkWork(t,'24 · 13\n---\n250\n72\n---\n312',312).errors,[3]);
+ assert.deepEqual(M.checkWork(t,'24 · 13\n---\n240\n72\n---\n311',312).errors,[6]);
+});
+test('written long division checks subtraction, brought-down digits, zeros and the remainder',()=>{
+ const t={q:'156 : 3',type:'div',work:true};
+ assert(M.checkWork(t,divisionExample,52).valid);
+ assert(M.checkWork(t,divisionExample+'\nProbe: 52 · 3 = 156',52).valid);
+ assert.deepEqual(M.checkWork(t,divisionExample.replace('-15','-12'),52).errors,[2]);
+ assert.deepEqual(M.checkWork(t,divisionExample.replace('06','07'),52).errors,[4]);
+ assert.deepEqual(M.checkWork(t,divisionExample.replace(/0$/,'1'),52).errors,[7]);
+ assert.equal(M.reviewWork(t,divisionExample.slice(0,-1),52).issue,'format');
+ assert(M.checkWork({...t,q:'812 : 4'},'812 : 4 = 203\n-8\n--\n01\n-0\n--\n12\n-12\n---\n0',203).valid);
+ assert(M.checkWork({...t,q:'936 : 12'},'936 : 12 = 78\n-84\n---\n9\n96\n-96\n---\n0',78).valid);
+ const rest={...t,q:'158 : 3',remainder:2};
+ for(const text of ['158 : 3 = 52 Rest 2','158 ÷ 3 = 52 R 2','158 : 3 = 52 R. 2\n-15\n---\n08\n-6\n--\n2\nProbe: 52*3+2=158']){
+  assert(M.checkWork(rest,text,52).valid,text);
+ }
+ assert.deepEqual(M.checkWork(rest,'158 : 3 = 52 Rest 1',52).errors,[1]);
+ assert.deepEqual(M.checkWork(rest,'158 : 3 = 51 Rest 5',52).errors,[1]);
+ assert.deepEqual(M.checkWork(rest,'158 : 3 = 52 Rest 2\nProbe: 52*3+2=157',52).errors,[2]);
+});
+test('addition carries, subtraction borrowing, a probe and a separate result',()=>{
+ const add={type:'add',q:'68 + 57',work:true},sub={type:'sub',q:'83 − 47',work:true};
+ for(const w of [' 11\n 68\n+57\n---\n125',' 68\n+57\nÜ: 1 1\n---\n125',' 68\n+57\n---\nÜbertrag: 11\n125']){
+  assert(M.checkWork(add,w,125).valid,w);
+ }
+ assert.deepEqual(M.checkWork(add,'Übertrag: 12\n68\n+57\n---\n125',125).errors,[1]);
+ for(const w of ['83\n-47\n 1\n---\n36',' 1\n83\n-47\n---\n36','83 - 40 = 43\n43 - 7 = 36\nErgebnis: 36\nProbe: 36 + 47 = 83']){
+  assert(M.checkWork(sub,w,36).valid,w);
+ }
+ assert.deepEqual(M.checkWork(sub,'83\n-47\n 0\n---\n36',36).errors,[3]);
+ assert(M.checkWork({...sub,q:'402 − 168'},'402\n-168\n11\n----\n234',234).valid);
+});
+test('power and mixed expressions allow continued equalities, superscripts and labels',()=>{
+ const t={type:'pow',q:'2^5',work:true};
+ for(const w of ['2*2=4\n*2=8\n*2=16\n*2=32','2 hoch 5 = 2 · 2 · 2 · 2 · 2 = 32','2**5 = 32','2⁵\n= 2³ · 2²\n= 8 × 4\n= 32\nAntwort: 32']){
+  assert(M.checkWork(t,w,32).valid,w);
+ }
+ assert.deepEqual(M.checkWork(t,'2⁵ = 2 · 5 = 10',10).errors,[1]);
+ assert(M.checkWork({type:'mix',q:'(8 + 2^3) × 4'},'(8 + 2^3) · 4\n= (8 + 8) · 4\n= 16 · 4\n= 64',64).valid);
+ assert.equal(M.reviewWork(t,'Das habe ich im Kopf gerechnet',32).issue,'format');
+});
+test('opt-in remainders stay in range without changing grade 3 and exact division',()=>{
+ const r=E.rnd(554);
+ for(const grade of [3,4,5])for(const divMode of ['small','large','both'])for(const divRest of ['none','with']){
+  for(let i=0;i<100;i++){
+   const t=E.task('div',1+i%5,cfg({grade,divMode,divRest}),r),[a,b]=t.q.split(' : ').map(Number);
+   assert.equal(Math.floor(a/b),t.answer);
+   assert.equal(a%b,t.remainder??0);
+   assert(a<=(t.kind==='div-small'?100:999));
+   if(grade<=4)assert(b<=10);
+   if(grade===3||divRest==='none')assert.equal(t.remainder,undefined);
+   else assert(t.remainder>0&&t.remainder<b);
+  }
+ }
+ assert.throws(()=>E.validate(cfg({divRest:'unknown'})));
+});
+test('the two answer fields control the route and stats, not notes or an incorrect probe',()=>{
+ const s=E.create(cfg({divRest:'with',deadEndLength:1,weights:{mul:0,add:0,sub:0,pow:0,div:100,mix:0}}),42,0);
+ const t=E.node(s).task;
+ Object.assign(t,{type:'div',q:'158 : 3',answer:52,remainder:2});
+ assert.throws(()=>E.answer(s,52,0,'',500));
+ assert.equal(s.attempts.length,0);
+ assert(E.help(s).lines.join(' ').includes('Rest'));
+ E.answer(s,52,0,'158 : 3 = 52 Rest 2',1000,1);
+ assert.equal(E.detour(s).value,'52 Rest 1');
+ assert.equal(E.stats(s).right,0);
+ E.back(s);E.answer(s,52,0,'158 : 3 = 52 Rest 1',2000,2);
+ assert.equal(E.node(s).id,'m1');
+ assert.deepEqual(s.attempts[1].workCheck.errors,[1]);
+ assert.equal(E.stats(s).corrected,1);
+ assert.equal(E.stats(s).right,1);
+ assert.equal(E.journal(s).route[0].visits.at(-1).value,'52 Rest 2');
+ E.changeRange(s,{grade:3},true);
+ assert.equal(s.config.divRest,'none');
+ assert.equal(E.node(s).task.remainder,undefined);
+});
+test('the game accepts the exact seven-line example and keeps its columns in the report',()=>{
+ const script=new (require('node:vm').Script)(require('node:fs').readFileSync(require.resolve('../app.js'),'utf8'));
+ const s=E.create(cfg({divMode:'large',divRest:'with',weights:{mul:0,add:0,sub:0,pow:0,div:100,mix:0}}),42);
+ Object.assign(E.node(s).task,{q:'156 : 3',type:'div',answer:52,work:true});
+ delete E.node(s).task.remainder;
+ let report='',saved=s;
+ const app={},handlers={},work={id:'work',value:divisionExample},result={value:'52'},rest={};
+ const document={addEventListener(k,f){handlers[k]=f;},getElementById(id){
+  return ({app,work,result,remainder:rest})[id]??{addEventListener(){}};
+ }};
+ const key='mathLabyrinth.session.v1';
+ script.runInNewContext({document,navigator:{clipboard:{writeText(text){report=text;}}},setInterval(){},
+  window:{MazeEngine:E,matchMedia:()=>({matches:false})},
+  localStorage:{getItem:k=>k===key?JSON.stringify(saved):null,setItem(k,v){if(k===key)saved=JSON.parse(v);}}
+ });
+ const submit=()=>handlers.submit({target:{id:'answerForm'},preventDefault(){}});
+ const click=action=>handlers.click({target:{closest:()=>({dataset:{action}})}});
+ assert.match(app.innerHTML,/wrap="off"/);
+ handlers.input({target:work});
+ assert.equal(work.rows,7);
+ submit();
+ assert.equal(saved.attempts[0].work,divisionExample);
+ assert.equal(saved.attempts[0].workCheck.valid,true);
+ assert.match(app.innerHTML,/id="remainder"/);
+ const t=E.node(saved).task;
+ result.value=String(t.answer);
+ rest.value=String(t.remainder);
+ work.value=t.q+' = '+t.answer+' Rest '+t.remainder;
+ submit();
+ assert(saved.attempts[1].ok);
+ assert(saved.attempts[1].workCheck.valid);
+ assert.doesNotMatch(app.innerHTML,/Rechenschritte stimmen/);
+ click('finish');
+ assert(app.innerHTML.includes(divisionExample));
+ assert.match(app.innerHTML,/Rechenschritte stimmen \(2\)/);
+ click('copy');
+ assert(report.includes('\n'+divisionExample+'\n'));
+ assert(report.includes(t.answer+' Rest '+t.remainder));
+});
+test('the Karo switch and text sizing preserve the original seven lines and persist across reloads',()=>{
+ const script=new (require('node:vm').Script)(require('node:fs').readFileSync(require.resolve('../app.js'),'utf8'));
+ const s=E.create(cfg(),123);
+ E.node(s).task.work=true;
+ const memory=new Map([['mathLabyrinth.session.v1',JSON.stringify(s)]]);
+ const app={},handlers={},style={setProperty(k,v){this[k]=v;}};
+ const work={value:divisionExample,style,focus(){},classList:{toggle(name,on){this[name]=on;}}};
+ const document={addEventListener(k,f){handlers[k]=f;},getElementById(id){
+  return ({app,work})[id]??{addEventListener(){}};
+ }};
+ const render=()=>script.runInNewContext({document,navigator:{},setInterval(){},
+  window:{MazeEngine:E,matchMedia:()=>({matches:false})},
+  localStorage:{getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)}
+ });
+ const click=(action,value)=>handlers.click({target:{closest:()=>({dataset:{action,value},setAttribute(){}})}});
+ render();
+ assert.match(app.innerHTML,/work-input squared/);
+ click('grid');
+ assert.equal(work.classList.squared,false);
+ assert.equal(work.value,divisionExample);
+ render();
+ assert.doesNotMatch(app.innerHTML,/work-input squared/);
+ click('grid');
+ click('size','1');
+ assert.equal(work.classList.squared,true);
+ assert.equal(work.style['--cell'],'24px');
+ assert.equal(work.rows,7);
+ assert.equal(work.value,divisionExample);
+ render();
+ assert.match(app.innerHTML,/font-size:19px;--cell:24px/);
 });

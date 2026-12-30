@@ -44,35 +44,68 @@ Kurz vor Schluss öffnet die nächste richtige Antwort auf dem Hauptweg den Ausg
 
 ### Rechenweg
 
-Der Rechenweg ist freiwillig. Bei schweren Aufgaben ist das Feld schon aufgeklappt. Mit **A− / A+** lassen sich Schrift und Schreibfläche in vier Stufen anpassen. Am Computer lässt sich das Feld auch am unteren Rand ziehen. Beispiel für **24 × 13** mit dem Ergebnis **312** im Ergebnisfeld.
+Ihr könnt Rechenwege wie im Heft oder in einer Zeile schreiben. Das Feld ist freiwillig und bei schweren Aufgaben schon offen. Es wächst bis auf zehn Zeilen mit. Das Schreibfeld, das Wegbuch und die Auswertung zeigen kariertes Papier. Jedes Zeichen und jedes Leerzeichen belegt ein Kästchen. Über **Karo** könnt ihr das Raster abschalten. Die App merkt sich die Einstellung auf dem Gerät. Mit **A− / A+** ändert ihr Schrift, Kästchen und Feldgröße. Auch ohne Raster hält eine feste Zeichenbreite die Spalten untereinander. Im Markdown-Bericht stehen die Rechnungen deshalb in eigenen Textblöcken.
+
+**Plus und Minus** könnt ihr in Schritten rechnen oder untereinander schreiben. Schreibt den Übertrag als eigene Zeile oder mit der Beschriftung `Übertrag: 1`. Auch das Ergänzen von 47 bis 83 ist möglich.
 
 ```text
-24 × 10 = 240
-24 × 3 = 72
-240 + 72 = 312
+ 11
+ 68
++57
+---
+125
+
+ 83
+-47
+ 1
+---
+ 36
 ```
 
-Plus und Minus könnt ihr auch untereinander schreiben. Leerzeichen zum Ausrichten sind freiwillig. Als Strich funktionieren zum Beispiel `----` und `____`.
-
-```text
- 120
-+ 21
-----
- 141
-```
-
-Bei der schriftlichen Multiplikation könnt ihr die Teilergebnisse zwischen zwei Striche setzen.
+**Mal** geht mit `·`, `×`, `x` oder `*`. Die Teilergebnisse können mit der Einerstelle oder der Zehnerstelle beginnen. Bei 24 · 13 könnt ihr 240 als verschobene 24 schreiben. Die Prüfung erkennt die Stelle an der Reihenfolge der Teilprodukte. Sie misst keinen Abstand in Leerzeichen.
 
 ```text
 24 · 13
 -------
-    240
+    24
      72
    ----
     312
 ```
 
-Möglich sind auch `*`, `:`, `/`, Klammern und Potenzen wie `2^5` oder `2⁵`. Die App prüft Gleichungen und vergleicht den letzten Schritt mit der eingegebenen Antwort. Auch eine passende Umkehraufgabe bei der Division ist möglich. Nur die Zahl im Ergebnisfeld entscheidet über Weg und Wertung. Hinweise zu fehlenden, unlesbaren oder unvollständigen Schritten und Rechenfehlern erscheinen erst in der Auswertung und im Spielbericht. Bei **47 × 3** zählt **141** auch dann als richtig, wenn nach `40 × 3 = 120` und `7 × 3 = 21` die Zeile `120 + 21 = 141` fehlt. Die Prüfung versteht keine Erklärungen in Worten und kann nicht beurteilen, ob jeder Zwischenschritt für die Aufgabe sinnvoll ist.
+**Geteilt** geht mit `:`, `/` oder `÷`. Bei der schriftlichen Division prüft die App auch die Zwischenschritte. Die Probe darf in einer eigenen Zeile stehen.
+
+```text
+156 : 3 = 52
+-15
+---
+  06
+  -6
+  --
+   0
+
+Probe: 52 · 3 = 156
+```
+
+Standardmäßig gehen Divisionen ohne Rest auf. Ab Klasse 4 könnt ihr im Aufgabenmix oder unter **Zahlenbereich → Divisionsaufgaben → Mit Rest** Aufgaben mit Rest auswählen. Tragt Ergebnis und Rest in die beiden Felder ein. Beide zählen für den Weg. Im Rechenweg könnt ihr zum Beispiel `158 : 3 = 52 Rest 2` oder `158 : 3 = 52 R 2` schreiben und mit `Probe: 52 · 3 + 2 = 158` kontrollieren.
+
+**Potenzen und Klammern** in Klasse 5 gehen mit hochgestellten Ziffern, `2^5`, `2**5` oder `2 hoch 5`. Gleichwertige Rechenschritte können mit einem Gleichheitszeichen beginnen.
+
+```text
+(8 + 2³) · 4
+= (8 + 8) · 4
+= 16 · 4
+= 64
+Ergebnis: 64
+```
+
+**Nur die Antwort bestimmt den Weg.** Bei 47 × 3 zählt 141 auch dann als richtig, wenn die letzte Zeile `120 + 21 = 141` fehlt. Erst in der Auswertung und im Bericht seht ihr die Einschätzung des Rechenwegs.
+
+- **Rechenschritte stimmen** bedeutet, dass die erkannten Rechnungen stimmen und zur Eingabe passen.
+- **Nicht vollständig geprüft** bedeutet, dass die Angabe fehlt, unklar ist oder sich nicht mit der Eingabe abgleichen lässt.
+- **Rechenfehler** zeigt die Zeilen mit einer erkannten falschen Rechnung.
+
+Die App versteht keine freien Erklärungen und kann nicht sicher beurteilen, ob jeder Rechenschritt wirklich zur Aufgabe gehört.
 
 ## Aufgabenassistent
 
@@ -92,7 +125,7 @@ Mit 0 schaltet ihr eine Rechenart aus. Mindestens eine muss eingeschaltet bleibe
 | 4 | Alle vier Grundrechenarten | Auch zweistellige Faktoren, Teiler bis 10 |
 | 5 | Alle vier Grundrechenarten, Potenzen und Klammeraufgaben mit Potenzen | Auch größere Faktoren und Teiler |
 
-Die Auswahl für die Grundschule orientiert sich am [bayerischen LehrplanPLUS für Mathematik 3/4](https://www.lehrplanplus.bayern.de/fachlehrplan/grundschule/3/mathematik). Die feinere Abstufung der Zahlenbereiche zwischen Klasse 3 und 4 ist eine Spieleinstellung. Für Plus und Minus könnt ihr jeweils zwei- oder dreistellige Zahlen wählen. Die Auswahl für kleine, große oder gemischte Mal- und Geteiltaufgaben erscheint erst ab Klasse 4. Alle Aufgaben haben nichtnegative Ergebnisse und Divisionen gehen ohne Rest auf.
+Die Auswahl für die Grundschule orientiert sich am [bayerischen LehrplanPLUS für Mathematik 3/4](https://www.lehrplanplus.bayern.de/fachlehrplan/grundschule/3/mathematik). Die feinere Abstufung der Zahlenbereiche zwischen Klasse 3 und 4 ist eine Spieleinstellung. Für Plus und Minus könnt ihr jeweils zwei- oder dreistellige Zahlen wählen. Die Auswahl für kleine, große oder gemischte Mal- und Geteiltaufgaben erscheint erst ab Klasse 4. Alle Aufgaben haben nichtnegative Ergebnisse und Divisionen gehen in der Grundeinstellung ohne Rest auf.
 
 Wenn ihr die Klasse während der Runde wechselt, werden die verbleibenden Rechenarten für neue Aufgaben anteilig neu verteilt. Fällt die ganze Auswahl weg, gilt die Voreinstellung der neuen Klasse. Bereits bearbeitete Aufgaben bleiben im Wegbuch erhalten.
 

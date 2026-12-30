@@ -256,3 +256,49 @@ for(const type of [chromium,webkit])test(type.name()+': school notation and end-
   assert(await page.getByText('Keine falsche Erstantwort.').isVisible());
  }finally{await browser?.close();server.close();}
 });
+
+for(const type of [chromium,webkit])test(type.name()+': squared paper, school division and saved spacing',async()=>{
+ const server=await startServer();
+ let browser;
+ try{
+  browser=await type.launch({headless:true});
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  await page.goto('http://127.0.0.1:'+server.address().port+'/');
+  await page.evaluate(()=>{
+   const E=window.MazeEngine;
+   const s=E.create({...E.DEFAULT,divMode:'large',divRest:'with',weights:{add:0,sub:0,mul:0,div:100,pow:0,mix:0}},85);
+   Object.assign(E.node(s).task,{q:'158 : 3',type:'div',answer:52,remainder:2,work:true});
+   localStorage.setItem('mathLabyrinth.session.v1',JSON.stringify(s));
+  });
+  await page.reload();
+  const work=page.locator('#work'),toggle=page.locator('[data-action=grid]');
+  const text='158 : 3 = 52 Rest 2\n-15\n---\n  08\n  -6\n  --\n   2';
+  await work.fill(text);
+  const metrics=()=>work.evaluate(el=>{
+   const style=getComputedStyle(el);
+   const probe=document.createElement('span');
+   Object.assign(probe.style,{fontFamily:style.fontFamily,fontSize:style.fontSize,letterSpacing:style.letterSpacing,whiteSpace:'pre'});
+   probe.textContent='0 12-';
+   document.body.append(probe);
+   const width=probe.getBoundingClientRect().width/5;
+   probe.remove();
+   return [style.backgroundSize,style.lineHeight,el.rows,Math.abs(width-parseFloat(style.lineHeight))<0.25];
+  });
+  assert.deepEqual(await metrics(),['20px 20px','20px',7,true]);
+  await page.locator('#bigger').click();
+  assert.deepEqual(await metrics(),['24px 24px','24px',7,true]);
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-pressed'),'false');
+  assert.equal(await work.inputValue(),text);
+  assert.equal(await work.evaluate(el=>getComputedStyle(el).backgroundImage),'none');
+  await toggle.click();
+  await page.locator('#result').fill('52');
+  await page.locator('#remainder').fill('2');
+  await page.locator('#answerForm button[type=submit]').click();
+  await page.locator('[data-action=confirmEnd]').click();
+  await page.locator('[data-action=finish]').click();
+  await page.getByText('Rechenschritte stimmen (1)').click();
+  assert.equal(await page.locator('.work-copy.squared').textContent(),text);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ }finally{await browser?.close();server.close();}
+});

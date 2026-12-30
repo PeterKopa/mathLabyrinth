@@ -21,8 +21,18 @@
 .task-panel summary,.work-area label{cursor:pointer;color:var(--green);font-size:14px;font-weight:650}
 .work-area button{min-height:36px;min-width:42px;padding:4px 8px;background:var(--paper);border:1px solid var(--line)}
 .work-input{display:block;margin-top:5px;line-height:1.35;font-variant-numeric:tabular-nums}
-.work-input,.work-copy{font-family:ui-monospace,Menlo,Consolas,monospace}
-.work-copy{white-space:pre-wrap;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;font-size:14px;margin:6px 0}
+.work-input,.work-copy,.guide pre,.help-step{
+ font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace;
+ font-variant-numeric:tabular-nums;font-variant-ligatures:none;font-kerning:none;
+ letter-spacing:normal;word-spacing:normal;tab-size:4;
+}
+.work-input,.work-copy,.guide pre{
+ white-space:pre;overflow-wrap:normal;word-break:normal;overflow-x:auto;max-width:100%;
+}
+.place>div,.guide details,.help-box,.work-area{min-width:0}
+.guide pre{line-height:1.35;margin:8px 0}
+
+.work-copy{line-height:1.35;font-size:14px;margin:6px 0}
 .place{position:relative;margin-left:8px;padding:10px 0 10px 19px;border-top:none;border-left:2px solid #c5d8c6;overflow-wrap:anywhere}
 .place:before{content:"";position:absolute;top:17px;left:-7px;border-radius:50%;height:8px;width:8px;background:var(--paper);border:2px solid var(--green)}
 .place.here:before{background:var(--gold);box-shadow:0 0 0 4px #edc77544}
@@ -93,3 +103,35 @@
 .share-labels{display:flex;justify-content:space-between;font-size:14px;color:var(--forest);font-variant-numeric:tabular-nums}
 .share-labels b{margin-left:3px}
 #playerShare{margin:0;min-height:28px;cursor:pointer}
+.work-unclear{color:#805611}
+@media(max-width:540px){
+ .answer-row.with-rest{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .answer-row.with-rest button{grid-column:1/-1}
+}
+
+/* Each monospaced digit advances by exactly one square. The extra space
+   follows the glyph, so offset the first glyph by half that space. */
+.work-input.squared,.work-copy.squared{
+ --cell:18px;
+ --ink-line:rgba(58,122,165,.20);
+ --gap:calc(var(--cell) - 1ch);
+ padding:8px 8px 8px calc(8px + var(--gap) / 2);
+ letter-spacing:var(--gap);line-height:var(--cell);
+ background-color:#fffefa;
+ background-image:linear-gradient(to right,var(--ink-line) 1px,transparent 1px),
+                  linear-gradient(to bottom,var(--ink-line) 1px,transparent 1px);
+ background-size:var(--cell) var(--cell);
+ background-position:8px 8px;background-origin:padding-box;background-attachment:local;
+ color:var(--ink);text-align:left;direction:ltr;
+}
+.work-copy.squared{border:1px solid var(--line);border-radius:8px;font-weight:500;min-width:0}
+.work-input.squared::placeholder{letter-spacing:normal;color:#596e68;font-size:14px}
+.work-tools{flex-wrap:wrap;gap:6px}
+.work-controls{display:flex;gap:5px;margin-left:auto}
+.work-controls [data-action=grid]{display:inline-flex;align-items:center;gap:6px;font-size:14px}
+.work-controls [data-action=grid][aria-pressed=true]{color:white;background:var(--green);border-color:var(--green)}
+.work-controls [data-action=grid] span{
+ width:15px;height:15px;border:1px solid currentColor;border-radius:2px;
+ background:linear-gradient(currentColor,currentColor) center/100% 1px no-repeat,
+            linear-gradient(currentColor,currentColor) center/1px 100% no-repeat;
+}

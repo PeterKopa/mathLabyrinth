@@ -12,15 +12,33 @@ Alternativ statisch hosten, z. B. lokal mit `python3 -m http.server 8000` im Rep
 
 ## Spiel
 
-- 1–2 Spieler, gemeinsame Figurenwahl; bei zwei Spielern werden neue Aufgaben im Rhythmus 3:1 zugeteilt. Spieler 1 darf Aufgaben des zweiten Spielers übernehmen.
-- 5–40 Minuten pro Runde; 0–3 gemeinsame Hinweisjoker.
-- Aufgabe beantworten und den freigelegten Weg erkunden. Richtige und falsche Antworten sind unterwegs nicht als solche markiert.
-- Ein falscher Abzweig vom Hauptweg endet nach 1–3 weiteren Rechnungen an einer Mauer, auch wenn diese Rechnungen richtig sind. Weitere Entscheidungen innerhalb des Seitenwegs bleiben Teil dieses Seitenwegs.
-- An einer Mauer zeigen die Rücktasten die Aufgaben der letzten bis zu vier Stationen. Wähle eine davon, um sie zu prüfen. Nach dem Zurückgehen kannst du auch ohne erneute Eingabe einen oder zwei Schritte weiter zurück.
-- Im Tagebuch hat jeder Ort genau einen Eintrag. Tippe auf die Zahl der Versuche, um alle Antworten zu sehen. Die Karte und das Tagebuch erlauben Sprünge zu früheren Orten auf dem aktuellen Weg. Verlassene Wege bleiben zum Nachlesen erhalten.
-- Wenn beide Wege von einem Ort aus bereits vollständig bis zu Mauern erkundet wurden, zeigt die App dort die bisherige Antwort und die Rückwege. Dieselbe Rechnung muss dort nicht erneut eingegeben werden. Unbekannte Abzweigungen bleiben geheim. Zurückgehen bzw. die ursprüngliche Aufgabe erneut aufrufen ist jederzeit kostenlos; verbrauchte Joker bleiben verbraucht.
-- Das Labyrinth wird beim Start fest erzeugt. Die Schwierigkeit steigt auf dem Hauptweg und sinkt auf den Seitenwegen. Die Länge ist eine Schätzung anhand der gewählten Dauer (4–21 direkte Aufgaben), kein garantiertes Zeitbudget. Der Timer beendet die Runde ohne einen erfundenen Erfolg.
-- Ein kopierbarer Markdown-Bericht enthält Ergebnisse, Erstantworten, Korrekturen, Rechnungen, Rechenwege, Zeit und Teamstatistik. Der Spielstand wird soweit möglich lokal im Browser gespeichert. Beim Löschen der Browserdaten geht er verloren.
+- Die Spielanleitung auf der Startseite und während der Runde enthält Beispiele für Aufgaben und Rechenwege.
+- Allein oder zu zweit spielen. Bei zwei Spielern werden neue Aufgaben im Rhythmus 3 zu 1 zugeteilt. Spieler 1 darf Aufgaben des zweiten Spielers übernehmen.
+- Rechnet und drückt „Nebel lichten“. Ihr seht eine Richtung. Ein falscher Abzweig führt nach **1 bis 5 weiteren Aufgaben** zur Mauer. Die Aufgabe am Abzweig zählt dabei nicht mit. „Zufall“ nimmt wie bisher 1 bis 3 weitere Aufgaben.
+- Nach einer richtigen Antwort prüft die App den bisherigen Weg beider Spieler. Ist noch ein früherer Fehler offen, erscheint sofort „Prüft gemeinsam eure früheren Rechnungen.“ Der kostenlose Hinweis verrät weder Ort noch Lösung. Pro Station zählt der letzte Versuch. Verlassene Wege zählen nicht.
+- Das **Wegbuch** vereint Karte und Tagebuch. Es zeigt Richtungen, besuchte Orte, Mauern und alle Versuche mit Rechenwegen. Tippt auf ↶, um direkt zu einer früheren Aufgabe zu springen. Auch mehrere Schritte zurück kosten keinen Joker. Sind beide Wege von einem Ort bis zur Mauer erkundet, könnt ihr von dort weiter zurückgehen, ohne dieselbe Aufgabe erneut einzugeben.
+- **0 bis 3 gemeinsame Joker**. Beim Rechnen zeigt ein Joker die Schritte zur aktuellen Aufgabe. Den letzten Schritt rechnet ihr selbst. An der Mauer zeigt ein Joker die Rechnung und eure Antwort am falschen Abzweig. Ihr könnt direkt dorthin zurückspringen.
+- Über **Zahlenbereich** könnt ihr während der Runde die Klassenstufe und Zahlenbereiche ändern. Die Änderung gilt für neue Aufgaben. Auf Wunsch ersetzt ihr auch die offene Aufgabe und löscht deren Entwurf. Bereits beantwortete Aufgaben und Aufgaben mit Joker bleiben erhalten.
+- **Abbrechen** führt nach Bestätigung zur Auswertung. Der Spielname oben links führt zur Startseite. Während des Spiels müsst ihr das Verlassen ohne Auswertung bestätigen.
+- Über den kopierbaren Spielbericht könnt ihr Antworten, Rechenwege, Fehler, Korrekturen und die Teamstatistik nachlesen. Die App speichert die Runde nach Möglichkeit im Browser. Löschen der Browserdaten entfernt den Spielstand.
+
+### Zeit und Schwierigkeit
+
+Die Uhr läuft ab dem Betreten des Labyrinths **5 bis 40 Minuten**, auch im Wegbuch und in Menüs. Die Strecke wächst bei Bedarf. Der Hauptweg wird im Lauf der Zeit schwerer, auf Nebenwegen werden die Aufgaben leichter.
+
+Kurz vor Schluss öffnet die nächste richtige Antwort auf dem Hauptweg den Ausgang, wenn sie einen neuen Weg freilegt. Das Zeitfenster beträgt 125 % der typischen Dauer der letzten Aufgaben, mindestens 12 Sekunden, höchstens 90 Sekunden und höchstens 10 % der Spielzeit. Bei 0:00 endet die Runde mit der tatsächlichen Auswertung. Eine Antwort nach Ablauf zählt nicht.
+
+### Rechenweg
+
+Bei schweren Aufgaben ist der Rechenweg Pflicht. Mit **A− / A+** lassen sich Schrift und Schreibfläche in vier Stufen anpassen. Am Computer lässt sich das Feld auch am unteren Rand ziehen. Beispiel für **24 × 13** mit dem Ergebnis **312** im Ergebnisfeld.
+
+```text
+24 × 10 = 240
+24 × 3 = 72
+240 + 72 = 312
+```
+
+Eine Rechnung je Zeile. Möglich sind auch `*`, `:`, `/`, Klammern und Potenzen wie `2^5` oder `2⁵`. Die App prüft Gleichungen und vergleicht den letzten Schritt mit der eingegebenen Antwort. Auch eine passende Umkehraufgabe bei der Division ist möglich. Fehler im Rechenweg zählen wie ein falsches Ergebnis. Im Spiel werden nur Formatprobleme direkt gemeldet. Die Prüfung versteht keine Erklärungen in Worten und kann nicht beurteilen, ob jeder Zwischenschritt für die Aufgabe sinnvoll ist.
 
 ## Aufgabenassistent
 
@@ -33,12 +51,13 @@ Alternativ statisch hosten, z. B. lokal mit `python3 -m http.server 8000` im Rep
 | Division | 0–100 %, klein (Dividend bis 100)/groß (bis 999) oder beides |
 | Klammerrechnung | optional, 0–100 %, Potenz und Punkt-vor-Strich |
 
-Die Anteile ergeben zusammen 100 %. Klassenstufen 3, 4 und 5 bieten anpassbare Voreinstellungen. Der gewichtete Generator nähert die Verteilung auf dem Hauptweg und den Seitenwegen an; kurze Runden und wiederholte Aufgaben können von den Sollwerten abweichen. 0 % schaltet einen Typ vollständig aus. Keine negativen Ergebnisse oder Zwischenergebnisse; Division ohne Rest. Komplexe Aufgaben verlangen einen Rechenweg. Die App bewertet das numerische Ergebnis; freie Rechenwege werden für die Besprechung dokumentiert, aber nicht semantisch geprüft.
+Die Anteile ergeben zusammen 100 %. Klassenstufen 3, 4 und 5 bieten anpassbare Voreinstellungen. Der gewichtete Generator nähert die Verteilung auf dem Hauptweg und den Seitenwegen an; kurze Runden und wiederholte Aufgaben können von den Sollwerten abweichen. 0 % schaltet einen Typ vollständig aus. Keine negativen Ergebnisse oder Zwischenergebnisse; Division ohne Rest.
 
 ## Architektur und Tests
 
-- `engine.js`: gewichteter Aufgabengenerator, fester gerichteter Labyrinthgraph, Zustandsübergänge und Statistik.
-- `app.js`, `index.html`, `style.css`: kompakte Browser-Oberfläche, Assistent, Rechentagebuch, Karte und Bericht.
+- `engine.js`: gewichteter Aufgabengenerator, mitwachsendes Labyrinth, Zustandsübergänge und Statistik.
+- `math.js` prüft Rechnungen und erzeugt die Schritte für den Rechenjoker.
+- `app.js`, `index.html`, `style.css`: kompakte Browser-Oberfläche, Assistent, Wegbuch und Bericht.
 - `assets/scenes.jpg`: sechs lokal gespeicherte, eigens erstellte Abenteuerillustrationen.
 - `sw.js`: optionaler Offline-Cache beim statischen Hosting.
 - `tests/engine.test.js`: Regressionstests für die Spielmechanik (Node.js 18+).

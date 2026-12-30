@@ -1,11 +1,11 @@
 const test=require('node:test'),assert=require('node:assert/strict'),E=require('../engine.js');
 const cfg=overrides=>({...JSON.parse(JSON.stringify(E.DEFAULT)),...overrides});
-const solve=(s,correct=true,now=1001)=>{let n=E.node(s);return E.answer(s,n.task.answer+(correct?0:1),s.assigned[n.id],'Rechenweg',now);};
+const solve=(s,correct=true,now=1001)=>{let n=E.node(s);return E.answer(s,n.task.answer+(correct?0:1),s.assigned[n.id],n.task.q,now);};
 test('all category weights and bounds are validated',()=>{assert.throws(()=>E.validate(cfg({duration:41})));assert.throws(()=>E.validate(cfg({duration:4})));assert.throws(()=>E.validate(cfg({weights:{...E.DEFAULT.weights,add:16}})));assert.throws(()=>E.validate(cfg({jokers:4})));assert.throws(()=>E.validate(cfg({players:3})));for(let g of [3,4,5])assert(E.validate(cfg({grade:g,weights:E.PRESETS[g]})));});
 test('every wrong main turn reaches a wall after 1–3 additional tasks, regardless of subsequent responses',()=>{for(let seed=1;seed<=70;seed++){let c=cfg({duration:40}),g=E.build(c,seed);for(let i=0;i<g.length;i++){let branch=g.nodes[`m${i}`].no;function traverse(id,depth){let n=g.nodes[id];if(n.wall){assert(depth>=1&&depth<=3);return;}assert(n.task);traverse(n.yes,depth+1);traverse(n.no,depth+1);}traverse(branch,0);}}});
 test('backtracking restores exact question and direction, and a correction opens a different route',()=>{let s=E.create(cfg({duration:10}),7,1000);let q=E.node(s).task.q;solve(s,false);let bad=s.lastDirection;let steps=1;while(!E.node(s).wall){solve(s,true);steps++;}assert(steps>=2&&steps<=4);let previous=steps;E.back(s,previous);assert.equal(E.node(s).task.q,q);solve(s,false);assert.equal(s.lastDirection,bad);E.back(s,1);solve(s,true);assert.notEqual(s.lastDirection,bad);assert.equal(E.node(s).id,'m1');assert.equal(E.stats(s).corrected,1);});
-test('correct uninterrupted route reaches real exit; solo and 75:25 assignment',()=>{for(let count of [1,2]){let s=E.create(cfg({players:count,duration:40}),9,1000);let i=0;while(!E.node(s).exit){assert.equal(s.assigned[E.node(s).id],count===2&&i%4===3?1:0);solve(s,true);i++;}assert.equal(s.reason,'exit');assert.equal(i,s.length);assert.equal(E.stats(s).right,i);}});
-test('takeover does not change original assignment and retries keep it',()=>{let s=E.create(cfg({duration:20}),4,1000);for(let i=0;i<3;i++)solve(s);let n=E.node(s);assert.equal(s.assigned[n.id],1);E.answer(s,n.task.answer,0,'Rechenweg',1001);assert.equal(E.stats(s).takeovers,1);E.back(s);assert.equal(E.node(s).id,n.id);assert.equal(s.assigned[n.id],1);});
+test('correct uninterrupted route reaches real exit; solo and 75:25 assignment',()=>{for(let count of [1,2]){let s=E.create(cfg({players:count,duration:40}),9,1000);let i=0;while(!E.node(s).exit&&i<80){assert.equal(s.assigned[E.node(s).id],count===2&&i%4===3?1:0);solve(s,true,1000+(i+1)*30000);i++;}assert.equal(s.reason,'exit');assert.equal(i,79);assert.equal(E.stats(s).right,i);}});
+test('takeover does not change original assignment and retries keep it',()=>{let s=E.create(cfg({duration:20}),4,1000);for(let i=0;i<3;i++)solve(s);let n=E.node(s);assert.equal(s.assigned[n.id],1);E.answer(s,n.task.answer,0,n.task.q,1001);assert.equal(E.stats(s).takeovers,1);E.back(s);assert.equal(E.node(s).id,n.id);assert.equal(s.assigned[n.id],1);});
 test('zero weights never occur; subtraction nonnegative, division exact, modes and digit limits observed',()=>{for(let g of [3,4,5])for(let t of E.TYPES)for(let mode of ['small','large','both']){let c=cfg({grade:g,mulMode:mode,divMode:mode,addDigits:2,subDigits:2,weights:Object.fromEntries(E.TYPES.map(k=>[k,k===t?100:0]))});let m=E.build(c,17);for(let n of Object.values(m.nodes)){if(!n.task)continue;let q=n.task;assert.equal(q.type,t);assert(Number.isSafeInteger(q.answer)&&q.answer>=0);if(t==='sub'||t==='add')assert(q.q.split(/\D+/).filter(Boolean).every(v=>Number(v)<100));if(t==='div'){let [a,b]=q.q.split(' : ').map(Number);assert.equal(a/b,q.answer);assert.equal(a%b,0);if(mode==='small')assert(a<=100&&b<=10);}if(t==='mul'&&mode==='small')assert(q.q.split(' × ').map(Number).every(x=>x<=10));}}});
 test('requested weight mix approximated on direct route, zero means zero, deterministic seed',()=>{let c=cfg({duration:40}),a=E.build(c,42),b=E.build(c,42);assert.deepEqual(a,b);for(let k of E.TYPES){let count=Object.values(a.nodes).filter(n=>n.id.startsWith('m')&&n.task?.type===k).length;assert(Math.abs(count-a.length*c.weights[k]/100)<=1.1);}});
 test('shared joker cannot be restored by backtracking; zero disable',()=>{let s=E.create(cfg({jokers:2}),8,1000);E.help(s);solve(s);E.help(s,'orientation');E.back(s);assert.equal(s.jokers,0);assert.throws(()=>E.help(s));});
@@ -13,11 +13,11 @@ test('time limit stops without fabricated exit',()=>{let s=E.create(cfg({duratio
 test('requires a work entry for complicated tasks and rejects malformed answer without moving',()=>{let c=cfg({weights:{mul:100,add:0,sub:0,pow:0,div:0,mix:0},mulMode:'large'}),s=E.create(c,12,1000);assert.throws(()=>E.answer(s,'1e2',0,'work',1001));assert.throws(()=>E.answer(s,10,0,'',1001));assert.equal(s.path.length,1);assert.equal(s.attempts.length,0);});
 
 function screenshotRound(){
- const s=E.create(cfg({duration:10}),1,1000);
+ const s=E.create(cfg({duration:10,deadEndLength:1}),1,1000);
  Object.assign(s.nodes.m0.task,{q:'6 × 9',answer:54,work:false});
+ E.answer(s,42,0,'',1100);
  Object.assign(s.nodes.b0.task,{q:'50 × 11',answer:550,work:true});
  assert(s.nodes.b0a.wall&&s.nodes.b0b.wall);
- E.answer(s,42,0,'',1100);
  E.answer(s,55,0,'50 × 10 + 50',1200);
  return s;
 }
@@ -85,4 +85,121 @@ test('all delayed walls offer the full return distance without using a joker',()
   assert.equal(s.jokers,3);
  }
  assert.deepEqual([...depths].sort(),[2,3,4]);
+});
+
+test('fixed detours last exactly 1–5 additional answers, including errors',()=>{
+ for(const bad of [-1,6,1.5,'1'])assert.throws(()=>E.validate(cfg({deadEndLength:bad})));
+ for(let d=1;d<=5;d++){
+  const s=E.create(cfg({deadEndLength:d}),9,1000);
+  solve(s,false);
+  for(let i=0;i<d;i++){assert(!E.node(s).wall);solve(s,i%2===0);}
+  assert(E.node(s).wall);
+  const hint=E.help(s);
+  assert.equal(hint.type,'detour');
+  assert.equal(hint.id,'m0');
+  assert.equal(hint.value,s.attempts[0].value);
+  assert.equal(hint.task,s.attempts[0].task);
+  assert(!('expected' in hint));
+  assert.equal(s.jokers,2);
+  E.jump(s,hint.id);
+  solve(s);assert.equal(E.node(s).id,'m1');
+  assert.equal(s.attempts.at(-1).helped,true);
+ }
+});
+test('neutral review follows a correct response after an unresolved mistake by either player',()=>{
+ const s=E.create(cfg({deadEndLength:3}),11,1000);
+ solve(s);solve(s);solve(s);
+ assert(!s.reviewEarlier);
+ solve(s,false);
+ assert.equal(s.attempts.at(-1).player,1);
+ assert(!s.reviewEarlier);
+ solve(s,true);
+ assert.equal(s.attempts.at(-1).player,0);
+ assert.equal(s.reviewEarlier,true);
+ assert.equal(s.jokers,3);
+ assert.equal(E.openMistake(s).id,'m3');
+ solve(s,false);assert.equal(s.reviewEarlier,false);
+ solve(s,true);assert.equal(s.reviewEarlier,true);
+ assert(E.node(s).wall);
+ assert.equal(E.help(s).id,'m3');
+ E.jump(s,'m3');assert(!s.reviewEarlier);
+ solve(s);solve(s);
+ assert.equal(E.openMistake(s),null);
+ assert(!s.reviewEarlier);
+ assert.equal(E.node(s).id,'m5');
+});
+test('fast and slow rounds depend on the clock, never a fixed number of tasks',()=>{
+ const fast=E.create(cfg({duration:5}),41,0);
+ for(let i=1;i<=57;i++)solve(fast,true,i*5000);
+ assert.equal(fast.reason,null);assert.equal(E.exitWindow(fast),12000);
+ assert.equal(E.node(fast).task.level,5);
+ solve(fast,true,290000);assert.equal(fast.reason,'exit');
+ const slow=E.create(cfg({duration:5}),41,0);
+ solve(slow,true,135000);assert.equal(E.exitWindow(slow),30000);
+ solve(slow,true,275000);
+ assert.equal(slow.reason,'exit');assert.equal(E.stats(slow).attempts,2);
+});
+test('no win on a detour, a replay or an answer after the deadline',()=>{
+ const s=E.create(cfg({duration:5,deadEndLength:2}),42,0);
+ solve(s,true,10000);E.back(s);
+ solve(s,true,295000);assert.equal(E.node(s).id,'m1');
+ solve(s,false,297000);solve(s,true,299000);
+ assert.equal(s.reason,null);
+ assert.throws(()=>solve(s,true,300000));
+ assert.equal(s.reason,'time');assert.equal(E.stats(s).attempts,4);
+ assert.equal(E.stats(s).seconds,300);
+ const delayed=E.create(cfg({duration:5}),42,0);
+ E.checkTime(delayed,902500);
+ assert.equal(E.stats(delayed).seconds,300);
+ assert.equal(delayed.reason,'time');
+});
+test('range changes apply to unseen tasks, with optional replacement and immutable retries',()=>{
+ const weights={mul:100,add:0,sub:0,pow:0,div:0,mix:0};
+ const s=E.create(cfg({weights,mulMode:'small'}),123,0);
+ const start=E.node(s).task.q;
+ assert(!E.changeRange(s,{mulMode:'large'}));
+ assert.equal(E.node(s).task.q,start);
+ solve(s);assert.equal(E.node(s).task.kind,'mul-large');
+ assert(E.changeRange(s,{mulMode:'small'},true));
+ assert.equal(E.node(s).task.kind,'mul-small');
+ E.help(s);
+ assert(!E.changeRange(s,{mulMode:'large'},true));
+ E.back(s);assert(!E.changeRange(s,{grade:3},true));
+ assert.equal(E.node(s).task.q,start);
+ solve(s);assert.equal(E.node(s).task.kind,'mul-small');
+ solve(s);assert.equal(E.node(s).task.kind,'mul-large');
+});
+const M=require('../math.js');
+test('work checker supports powers, precedence, decomposition, inverse division and rejects unsafe input',()=>{
+ const t={q:'24 × 13',type:'mul',work:true};
+ assert(M.checkWork(t,'24 * 10=240\n24 × 3=72\n240+72=312',312).valid);
+ assert(!M.checkWork(t,'24 × 10 = 240',312).consistent);
+ assert.deepEqual(M.checkWork(t,'24 * 10 = 250\n240+72=312',312).errors,[1]);
+ assert(M.checkWork({type:'div',q:'63 : 9'},'9 × 7 = 63',7).valid);
+ assert.equal(M.evaluate('(2⁵ + 4) × 3 - 10 : 2').value,103);
+ for(const input of ['123','2 / 0','5-6','2^99','x()','alert(1)','2+','2=3','2.1','2*2='])assert.throws(()=>M.checkWork(t,input,312));
+});
+test('incorrect work is recorded silently even if the numeric answer is right',()=>{
+ const s=E.create(cfg({deadEndLength:1}),34,0),n=E.node(s);
+ Object.assign(n.task,{q:'2^5',answer:32,type:'pow',work:true});
+ const hint=E.help(s);
+ assert(hint.lines.includes('2 × 2 × 2 × 2 × 2 = ?'));
+ E.answer(s,32,0,'2^5=10\n16*2=32',1000);
+ assert.equal(s.attempts[0].ok,false);assert(!s.reviewEarlier);
+ solve(s);assert(E.node(s).wall);assert(s.reviewEarlier);
+ const h=E.help(s);assert(h.workError);assert.equal(h.work,'2^5=10\n16*2=32');
+ E.jump(s,h.id);E.answer(s,32,0,'2×2×2×2×2=32',5000);
+ assert.equal(E.stats(s).corrected,1);
+});
+test('math joker steps end with the actual final calculation across all task families',()=>{
+ const rand=E.rnd(121);
+ for(const type of E.TYPES)for(let i=0;i<100;i++){
+  const t=E.task(type,i%5+1,E.DEFAULT,rand);
+  const lines=M.steps(t);
+  assert.match(lines.at(-1),/ = \?$/);
+  assert.equal(M.evaluate(lines.at(-1).split('=')[0]).value,t.answer);
+  for(const line of lines.filter(l=>l.includes(' = ')&&!l.includes('?'))){
+   const [q,a]=line.split(' = ');assert.equal(M.evaluate(q).value,Number(a));
+  }
+ }
 });

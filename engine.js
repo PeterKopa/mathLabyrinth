@@ -1,17 +1,19 @@
 /* mathLabyrinth: deterministic session model, independent of DOM and network. */
 (function(root){
 'use strict';
+const MathSteps=typeof module!=='undefined'&&module.exports?require('./math.js'):root.MazeMath;
 const TYPES=['mul','add','sub','pow','div','mix'];
 const LABEL={mul:'Multiplikation',add:'Addition',sub:'Subtraktion',pow:'Potenzen',div:'Division',mix:'Klammerrechnung'};
 const SCENES=[['Nebelgarten',0],['Alter Brunnen',1],['Holzbrücke',2],['Burggarten',3],['Rosenhof',0],['Glockenturm',3],['Silberbach',2],['Sternenbrunnen',1],['Efeubogen',0],['Schlosshof',3],['Lindenweg',0],['Mondbrücke',2],['Blumenbogen',0],['Kristallbrunnen',1],['Sonnenpforte',3]];
 const SIDE=[['Kieselpfad',0],['Moosgarten',0],['Steinbogen',3],['Kleiner Teich',1],['Farnbrücke',2],['Efeuhof',3],['Nebelpfad',0]];
 const PRESETS={3:{mul:40,add:25,sub:25,pow:0,div:10,mix:0},4:{mul:35,add:25,sub:20,pow:0,div:20,mix:0},5:{mul:40,add:15,sub:15,pow:20,div:0,mix:10}};
-const DEFAULT={grade:5,weights:{...PRESETS[5]},addDigits:3,subDigits:2,mulMode:'both',divMode:'small',jokers:3,players:2,duration:40,avatars:['🐼','🧙']};
+const DEFAULT={grade:5,weights:{...PRESETS[5]},addDigits:3,subDigits:2,mulMode:'both',divMode:'small',jokers:3,players:2,duration:40,deadEndLength:0,avatars:['🐼','🧙']};
 function validate(c){
  if(!c||![3,4,5].includes(c.grade)) throw Error('Bitte eine Klassenstufe wählen.');
  if(!c.weights||TYPES.some(k=>!Number.isInteger(c.weights[k])||c.weights[k]<0||c.weights[k]>100)||TYPES.reduce((s,k)=>s+c.weights[k],0)!==100)throw Error('Die Aufgabenanteile müssen zusammen genau 100 % ergeben.');
  if(![2,3].includes(c.addDigits)||![2,3].includes(c.subDigits)||!['small','large','both'].includes(c.mulMode)||!['small','large','both'].includes(c.divMode))throw Error('Bitte gültige Zahlenbereiche wählen.');
  if(!Number.isInteger(c.jokers)||c.jokers<0||c.jokers>3||![1,2].includes(c.players)||!Number.isInteger(c.duration)||c.duration<5||c.duration>40)throw Error('Bitte gültige Spieleinstellungen wählen.');
+ if(![0,1,2,3,4,5].includes(c.deadEndLength??0))throw Error('Wähle für den Nebenweg 1 bis 5 Aufgaben oder Zufall.');
  return true;
 }
 function rnd(seed){let s=seed>>>0;return ()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};}
@@ -34,30 +36,119 @@ function task(type,level,c,r){
  }
  return {type,kind,q,answer,hint,work,level:l};
 }
-function build(c,seed){validate(c);const r=rnd(seed),nodes={},length=Math.max(4,Math.min(24,Math.round(c.duration*.52))),mainNext=schedule(c.weights,r),branchNext=schedule(c.weights,r);let serial=0;
- function make(id,level,type,scene,yes,no){nodes[id]={id,title:scene[0],art:scene[1],task:task(type,level,c,r),yes,no,correctDir:r()<.5?'links':'rechts'};}
- function sideBranch(id,remaining,level){if(!remaining){nodes[id]={id,title:'Steinmauer',art:4,wall:true};return;}const scene=SIDE[(serial++)%SIDE.length];make(id,level,branchNext(),[`${scene[0]} ${serial}`,scene[1]],id+'a',id+'b');sideBranch(id+'a',remaining-1,Math.max(1,level-1));sideBranch(id+'b',remaining-1,Math.max(1,level-1));}
+// Plan the next stretch from the round seed. Previously explored edges never move.
+function build(c,seed,start=0,defer=false){
+ validate(c);
+ const r=rnd(seed+start*8191),nodes={},length=20,mainNext=schedule(c.weights,r),branchNext=schedule(c.weights,r);
+ for(let i=0;i<start%100;i++)mainNext();
+ let serial=start*32;
+ function make(id,level,type,scene,yes,no){
+  nodes[id]={id,title:scene[0],art:scene[1],task:task(type,level,c,r),yes,no,correctDir:r()<.5?'links':'rechts'};
+ }
+ function sideBranch(id,remaining,level){
+  if(!remaining){nodes[id]={id,title:'Steinmauer',art:4,wall:true};return;}
+  const scene=SIDE[(serial++)%SIDE.length];
+  make(id,level,branchNext(),[scene[0],scene[1]],id+'a',id+'b');
+  sideBranch(id+'a',remaining-1,Math.max(1,level-1));
+  sideBranch(id+'b',remaining-1,Math.max(1,level-1));
+ }
  nodes.exit={id:'exit',title:'Der Ausgang',art:5,exit:true};
- for(let i=0;i<length;i++){let level=Math.min(5,1+Math.floor(i*5/length));let scene=SCENES[i%SCENES.length],name=i<SCENES.length?scene[0]:`${scene[0]} · Nordflügel`;make(`m${i}`,level,mainNext(),[name,scene[1]],i===length-1?'exit':`m${i+1}`,`b${i}`);sideBranch(`b${i}`,int(r,1,3),Math.max(1,level-1));}
+ for(let i=start;i<start+length;i++){
+  const scene=SCENES[i%SCENES.length];
+  make('m'+i,1,mainNext(),scene,'m'+(i+1),'b'+i);
+  const depth=c.deadEndLength||int(r,1,3);
+  if(defer)nodes['m'+i].depth=depth;
+  else sideBranch('b'+i,depth,1);
+ }
  return {seed,nodes,length};
 }
-function create(config,seed=Date.now(),now=Date.now()){let c=JSON.parse(JSON.stringify(config));validate(c);let b=build(c,seed);return {version:1,config:c,...b,path:['m0'],visited:['m0'],edges:[],assigned:{m0:0},attempts:[],helps:[],jokers:c.jokers,returns:0,returnSteps:0,walls:[],startedAt:now,endedAt:null,reason:null,lastDirection:null};}
+// In live sessions only expand the branch that was actually entered.
+// Five additional tasks would otherwise cost 63 extra nodes per main task.
+function enterBranch(s,n,id){
+ const depth=n.depth;
+ const r=rnd(s.seed+s.visited.length*3571);
+ const choose=schedule(s.config.weights,rnd(s.seed+991));
+ const count=s.visited.filter(key=>key.startsWith('b')&&s.nodes[key].task).length;
+ for(let i=0;i<count%100;i++)choose();
+ s.nodes[id]={id,task:{type:choose()},depth:depth-1,yes:id+'a',no:id+'b',correctDir:r()<.5?'links':'rechts'};
+ if(depth===1)for(const child of [id+'a',id+'b']){
+  s.nodes[child]={id:child,title:'Steinmauer',art:4,wall:true};
+ }
+}
+function deadline(s){return s.startedAt+s.config.duration*60000;}
+function exitWindow(s){
+ // Estimate one typical turn, capped at 10% of the round and 90 seconds.
+ const recent=s.attempts.slice(-6);
+ const times=recent.map((a,i)=>a.at-(i?recent[i-1].at:s.startedAt));
+ if(s.attempts.length>6)times.shift();
+ times.sort((a,b)=>a-b);
+ const typical=times.length?times[Math.floor(times.length/2)]:30000;
+ return Math.min(90000,s.config.duration*6000,Math.max(12000,typical*1.25));
+}
+function prepareNext(s,n,next,now){
+ if(s.visited.includes(next))return;
+ if(!s.nodes[next]&&next.startsWith('b'))enterBranch(s,n,next);
+ if(!s.nodes[next]){
+  const block=build(s.config,s.seed,s.length,true);
+  Object.assign(s.nodes,block.nodes);
+  s.length+=block.length;
+ }
+ const dest=s.nodes[next];
+ if(!dest.task)return;
+ const elapsed=Math.max(0,now-s.startedAt);
+ const level=next.startsWith('m')?Math.min(5,1+Math.floor(5*elapsed/(s.config.duration*60000))):Math.max(1,n.task.level-1);
+ dest.task=task(dest.task.type,level,s.config,rnd(s.seed+Math.imul(s.visited.length,7919)));
+ // Both paths share the same places so the scenery cannot reveal a mistake.
+ const scenes=SCENES.concat(SIDE).filter(([title])=>title!==n.title.split(' · ')[0]);
+ const scene=scenes[int(rnd(s.seed+s.visited.length*104729),0,scenes.length-1)];
+ dest.title=scene[0];dest.art=scene[1];
+ const count=s.visited.filter(id=>s.nodes[id].title.split(' · ')[0]===dest.title).length;
+ if(count)dest.title+=' · '+(count+1);
+}
+const rangeKeys=['addDigits','subDigits','mulMode','divMode','grade'];
+function canReplace(s){
+ const n=node(s);
+ return !!n.task&&!s.attempts.some(a=>a.id===n.id)&&!s.helps.some(h=>h.id===n.id||h.target===n.id);
+}
+function changeRange(s,settings,replaceCurrent=false){
+ if(s.endedAt!==null)throw Error('Diese Runde ist beendet.');
+ const c={...s.config};
+ for(const k of rangeKeys)if(settings[k]!==undefined)c[k]=settings[k];
+ validate(c);
+ const n=node(s);
+ const replace=replaceCurrent&&canReplace(s);
+ s.config=c;
+ if(replace)n.task=task(n.task.type,n.task.level,c,rnd(s.seed+Math.imul(s.visited.length,7919)));
+ return !!replace;
+}
+function create(config,seed=Date.now(),now=Date.now()){let c=JSON.parse(JSON.stringify(config));validate(c);let b=build(c,seed,0,true);return {version:1,config:c,...b,path:['m0'],visited:['m0'],edges:[],assigned:{m0:0},attempts:[],helps:[],jokers:c.jokers,returns:0,returnSteps:0,walls:[],startedAt:now,endedAt:null,reason:null,lastDirection:null};}
 function node(s){return s.nodes[s.path.at(-1)];}
 function assign(s,id){if(!s.nodes[id].task||id in s.assigned)return;let i=Object.keys(s.assigned).length;s.assigned[id]=s.config.players===2&&i%4===3?1:0;}
 function remaining(s,now=Date.now()){return Math.max(0,Math.ceil((s.config.duration*60000-( (s.endedAt??now)-s.startedAt))/1000));}
-function finish(s,reason,now=Date.now()){if(s.endedAt===null){s.endedAt=now;s.reason=reason;}return s;}
+function finish(s,reason,now=Date.now()){if(s.endedAt===null){s.endedAt=Math.min(now,deadline(s));s.reason=now>=deadline(s)?'time':reason;}return s;}
 function checkTime(s,now=Date.now()){if(s.endedAt===null&&remaining(s,now)===0)finish(s,'time',now);return s;}
 function answer(s,value,player,work='',now=Date.now()){
  checkTime(s,now);let n=node(s);if(s.endedAt!==null||!n.task||exploredEnds(s).has(n.id))throw Error('An diesem Ort gibt es keine offene Aufgabe.');
  if(!/^\d+$/.test(String(value).trim())||!Number.isSafeInteger(Number(value)))throw Error('Bitte eine ganze Zahl eingeben.');
  if(n.task.work&&!String(work).trim())throw Error('Bitte notiere auch deinen Rechenweg.');
  let assigned=s.assigned[n.id];if(player!==assigned&&!(s.config.players===2&&assigned===1&&player===0))throw Error('Ungültiger Spieler.');
- let result=Number(value),ok=result===n.task.answer,next=ok?n.yes:n.no,dir=ok?n.correctDir:(n.correctDir==='links'?'rechts':'links');
- s.attempts.push({id:n.id,title:n.title,task:n.task.q,type:n.task.type,kind:n.task.kind,expected:n.task.answer,value:result,ok,assigned,player,work:String(work).trim(),at:now,helped:s.helps.some(h=>h.id===n.id)});
+ const result=Number(value),workCheck=MathSteps.checkWork(n.task,work,result);
+ const ok=result===n.task.answer&&workCheck?.valid!==false;
+ const reviewEarlier=ok&&!!openMistake(s);
+ let next=ok?n.yes:n.no;
+ const dir=ok?n.correctDir:(n.correctDir==='links'?'rechts':'links');
+ // Older local saves have a fixed exit. Extend that route until the clock allows a win.
+ if(ok&&next==='exit'&&(reviewEarlier||deadline(s)-now>exitWindow(s)))n.yes=next='m'+s.length;
+ if(ok&&!reviewEarlier&&n.id.startsWith('m')&&!s.visited.includes(next)&&deadline(s)-now<=exitWindow(s)){
+   next='exit';n.yes=next;
+  }
+ prepareNext(s,n,next,now);
+ s.attempts.push({id:n.id,title:n.title,task:n.task.q,type:n.task.type,kind:n.task.kind,expected:n.task.answer,value:result,ok,workCheck,assigned,player,work:String(work).trim(),at:now,helped:s.helps.some(h=>h.id===n.id||h.target===n.id)});
+ s.reviewEarlier=reviewEarlier;
  s.path.push(next);if(!s.visited.includes(next))s.visited.push(next);if(!s.edges.some(e=>e.from===n.id&&e.to===next))s.edges.push({from:n.id,to:next,dir});assign(s,next);s.lastDirection=dir;
  if(node(s).wall)s.walls.push(next);if(node(s).exit)finish(s,'exit',now);return s;
 }
-function back(s,steps=1){if(s.endedAt!==null)return s;let n=Math.min(Math.max(0,Math.trunc(steps)),s.path.length-1);if(n){s.path.splice(-n);s.returns++;s.returnSteps+=n;s.lastDirection=null;}return s;}
+function back(s,steps=1){if(s.endedAt!==null)return s;let n=Math.min(Math.max(0,Math.trunc(steps)),s.path.length-1);if(n){s.path.splice(-n);s.reviewEarlier=false;s.returns++;s.returnSteps+=n;s.lastDirection=null;}return s;}
 function jump(s,id){let i=s.path.lastIndexOf(id);if(i<0)throw Error('Dieser Ort liegt nicht auf eurem aktuellen Weg.');return back(s,s.path.length-1-i);}
 // These helpers use only the travelled path and the player's own journal.
 // Never use the correct answer or unvisited exits to suggest where to return.
@@ -65,7 +156,7 @@ function journal(s){
  const byId=new Map();
  for(const a of s.attempts){
   if(!byId.has(a.id))byId.set(a.id,{id:a.id,title:a.title,task:a.task,visits:[]});
-  byId.get(a.id).visits.push({player:a.player,value:a.value});
+  byId.get(a.id).visits.push({player:a.player,value:a.value,work:a.work});
  }
  const route=[],archive=[];
  for(const [index,id] of s.path.entries()){
@@ -96,7 +187,39 @@ function exploredEnds(s){
  }
  return ends;
 }
-function help(s,mode='math'){if(s.endedAt!==null||s.jokers<=0)throw Error('Kein Joker verfügbar.');let n=node(s),msg;if(mode==='math'&&n.task)msg=n.task.hint;else msg='Schaut ins Rechentagebuch und prüft mehrere der letzten Entscheidungen. Ihr könnt jederzeit zurückgehen.';s.jokers--;s.helps.push({id:n.id,mode,at:Date.now()});return msg;}
+// A place only counts after leaving it. Ignore retries that have been
+// superseded, abandoned branches and the task currently being edited.
+function openMistake(s){
+ const latest=new Map();
+ for(const a of s.attempts)latest.set(a.id,a);
+ for(const id of s.path.slice(0,-1)){
+  const a=latest.get(id);
+  if(a&&!a.ok)return a;
+ }
+ return null;
+}
+function detour(s){
+ const a=openMistake(s);
+ if(!a)return null;
+ return {id:a.id,title:a.title,task:a.task,value:a.value,work:a.work,workError:a.workCheck?.valid===false};
+}
+function help(s,mode='math',now=Date.now()){
+ if(s.endedAt!==null||s.jokers<=0)throw Error('Kein Joker verfügbar.');
+ const n=node(s),wall=n.wall||exploredEnds(s).has(n.id);
+ let result;
+ if(wall){
+  const origin=detour(s);
+  if(!origin)throw Error('Kein Abzweig gefunden.');
+  result={type:'detour',...origin};
+ }else if(mode==='math'){
+  result={type:'math',lines:MathSteps.steps(n.task)};
+ }else{
+  result={type:'orientation',lines:['Öffne das Wegbuch und prüfe die letzten Abzweigungen.']};
+ }
+ s.jokers--;
+ s.helps.push({id:n.id,mode:result.type,at:now,target:result.id||n.id});
+ return result;
+}
 function stats(s){let first=new Map(),corrected=new Set();for(let a of s.attempts){if(!first.has(a.id))first.set(a.id,a);else if(!first.get(a.id).ok&&a.ok)corrected.add(a.id);}let per=[0,1].slice(0,s.config.players).map(p=>{let attempts=s.attempts.filter(a=>a.player===p),fst=[...first.values()].filter(a=>a.player===p);return {player:p,total:attempts.length,right:attempts.filter(a=>a.ok).length,first:fst.length,firstRight:fst.filter(a=>a.ok).length};});return {attempts:s.attempts.length,right:s.attempts.filter(a=>a.ok).length,first:first.size,firstRight:[...first.values()].filter(a=>a.ok).length,corrected:corrected.size,per,walls:s.walls.length,uniqueWalls:new Set(s.walls).size,returns:s.returns,returnSteps:s.returnSteps,jokers:s.config.jokers-s.jokers,takeovers:s.attempts.filter(a=>a.assigned!==a.player).length,seconds:Math.max(0,Math.floor(((s.endedAt??Date.now())-s.startedAt)/1000))};}
-const api={TYPES,LABEL,PRESETS,DEFAULT,validate,rnd,task,build,create,node,remaining,finish,checkTime,answer,back,jump,journal,returnOptions,knownWall,exploredEnds,help,stats}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MazeEngine=api;
+const api={TYPES,LABEL,PRESETS,DEFAULT,validate,rnd,task,build,create,node,remaining,finish,checkTime,answer,back,jump,journal,returnOptions,knownWall,exploredEnds,help,stats,exitWindow,changeRange,canReplace,openMistake,detour}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MazeEngine=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

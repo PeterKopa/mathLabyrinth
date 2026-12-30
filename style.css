@@ -135,3 +135,8 @@
  background:linear-gradient(currentColor,currentColor) center/100% 1px no-repeat,
             linear-gradient(currentColor,currentColor) center/1px 100% no-repeat;
 }
+
+#helpNotice:empty{display:none}
+#helpNotice{color:var(--green);font-weight:600}
+.help-fallback{display:block;width:100%;margin-top:8px;font-size:16px}
+@media(max-width:440px){.help-actions{grid-template-columns:1fr}}

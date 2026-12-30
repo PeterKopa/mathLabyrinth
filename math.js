@@ -50,12 +50,24 @@ function notation(text){
 const rule=text=>/^[-_—─━=\s]{2,}$/.test(text);
 const digits=text=>/^\d+$/.test(text);
 const carryLabel=/^(?:Übertr(?:ag|äge)|Uebertr(?:ag|aege)|Ü|geborgt)\s*:?\s*([\d ]+)$/i;
-function schoolLines(raw){
+function schoolLines(raw,task){
  const lines=[];
- let label='';
+ let label='',hints;
  for(const [i,rawLine] of raw.split(/[\n;]/).entries()){
   let text=rawLine.trim();
   if(!text)continue;
+  // The Joker's decomposition is an equation, not an arbitrary comment.
+  // Keep the original line numbers, including blank lines from manual copy.
+  const split=text.match(/^Zerlege\s+([\d.]+)\s+in\s+(\d+(?:\s*\+\s*\d+)+)\.?$/i);
+  if(split)text=split[1]+' = '+split[2];
+  else if(/^(Rechne |Schreibe |Sucht |Der Rest )|\?/.test(text)){
+   hints??=steps(task);
+   if(hints.includes(text)){
+    if(!text.includes('?'))continue;
+    lines.push({number:i+1,text:'?',placeholder:true});
+    continue;
+   }
+  }
   const heading=text.match(/^(Probe|Kontrolle|Gegenprobe|Ergebnis|Antwort|Lösung|Rechenweg|Rechnung|Zwischenschritt|A)\s*[:=]\s*/i);
   if(heading){
    label=heading[1].toLowerCase();
@@ -193,10 +205,11 @@ function checkWork(task,work,result,rest=task.remainder){
  const raw=String(work);
  if(!raw.trim()&&!task.work)return null;
  if(!raw.trim()||raw.length>2000)invalid();
- const lines=schoolLines(raw),rows=[],errors=[];
+ const lines=schoolLines(raw,task),rows=[],errors=[];
  let last,remainder,probeOnly;
  for(let i=0;i<lines.length;i++){
   const entry=lines[i];
+  if(entry.placeholder)continue;
   let line=entry.text;
   if(task.type==='div'&&i===0&&lines.length>1&&/^\d+\s*[:/]\s*\d+\s*=?$/.test(line)&&task.remainder!==undefined)continue;
   const div=division(lines,i,errors);
@@ -244,6 +257,7 @@ function checkWork(task,work,result,rest=task.remainder){
  const consistent=last===undefined
   ?inverse(probeOnly)||probeOnly===result||(task.type==='sub'&&probeOnly===a&&result+b===a)
   :(last===result||inverse(last))&&(remainder===undefined||remainder===(rest??(task.type==='div'?a%b:0)));
+ if(lines.at(-1).placeholder&&!errors.length)return {valid:false,issue:'unfinished'};
  const check={valid:!errors.length&&consistent,errors,consistent};
  if(task.type==='mul'&&!consistent&&!errors.length&&rows.length>1&&rows.reduce((sum,value)=>sum+value,0)===result)
   check.issue='sum';

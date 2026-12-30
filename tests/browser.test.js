@@ -302,3 +302,45 @@ for(const type of [chromium,webkit])test(type.name()+': squared paper, school di
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  }finally{await browser?.close();server.close();}
 });
+
+for(const type of [chromium,webkit])test(type.name()+': copy, replay the last joker and complete the copied steps',async()=>{
+ const server=await startServer();
+ let browser;
+ try{
+  browser=await type.launch({headless:true});
+  const page=await browser.newPage({viewport:{width:375,height:812}});
+  await page.goto('http://127.0.0.1:'+server.address().port+'/');
+  await page.evaluate(()=>{
+   const E=window.MazeEngine,s=E.create({...E.DEFAULT,jokers:1},2);
+   Object.assign(E.node(s).task,{q:'249 × 13',answer:3237,type:'mul',work:true});
+   localStorage.setItem('mathLabyrinth.session.v1',JSON.stringify(s));
+  });
+  await page.reload();
+  const action=name=>page.locator('[data-action="'+name+'"]');
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{
+   writeText:async text=>{window.copied=text;}
+  }}));
+  await page.locator('#work').fill('240 × 13');
+  await action('help').click();
+  await action('useHelp').click();
+  await page.locator('#copyHelp').click();
+  await page.getByText('Kopiert!',{exact:true}).waitFor();
+  const copy=await page.evaluate(()=>window.copied);
+  assert.equal(copy,'Zerlege 249 in 240 + 9.\n240 × 13 = 3120\n9 × 13 = 117\n3120 + 117 = ?');
+  await action('close').click();
+  assert.equal(await page.locator('#work').inputValue(),'240 × 13');
+  await page.reload();
+  await action('help').click();
+  assert(await page.locator('#copyHelp').isVisible());
+  assert.equal(await action('useHelp').count(),0);
+  await action('close').click();
+  await page.locator('#work').fill(copy.replace('?','3237'));
+  await page.locator('#result').fill('3237');
+  await page.locator('#answerForm button[type=submit]').click();
+  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('mathLabyrinth.session.v1')));
+  assert.equal(saved.helps.length,1);
+  assert.equal(saved.jokers,0);
+  assert(saved.attempts[0].workCheck.valid);
+  assert(await action('help').isDisabled());
+ }finally{await browser?.close();server.close();}
+});

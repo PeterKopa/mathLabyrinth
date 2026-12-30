@@ -32,7 +32,28 @@ test('correct uninterrupted route reaches real exit; solo and 50:50 assignment',
 test('takeover does not change original assignment and retries keep it',()=>{let s=E.create(cfg({duration:20}),4,1000);for(let i=0;i<3;i++)solve(s);let n=E.node(s);assert.equal(s.assigned[n.id],1);E.answer(s,n.task.answer,0,n.task.q,1001);assert.equal(E.stats(s).takeovers,1);E.back(s);assert.equal(E.node(s).id,n.id);assert.equal(s.assigned[n.id],1);});
 test('zero weights never occur; subtraction nonnegative, division exact, modes and digit limits observed',()=>{for(let g of [3,4,5])for(let t of E.typesFor(g))for(let mode of ['small','large','both']){let c=cfg({grade:g,mulMode:mode,divMode:mode,addDigits:2,subDigits:2,weights:Object.fromEntries(E.TYPES.map(k=>[k,k===t?100:0]))});let m=E.build(c,17);for(let n of Object.values(m.nodes)){if(!n.task)continue;let q=n.task;assert.equal(q.type,t);assert(Number.isSafeInteger(q.answer)&&q.answer>=0);if(t==='sub'||t==='add')assert(q.q.split(/\D+/).filter(Boolean).every(v=>Number(v)<100));if(t==='div'){let [a,b]=q.q.split(' : ').map(Number);assert.equal(a/b,q.answer);assert.equal(a%b,0);if(mode==='small')assert(a<=100&&b<=10);}if(t==='mul'&&mode==='small')assert(q.q.split(' × ').map(Number).every(x=>x<=10));}}});
 test('requested weight mix approximated on direct route, zero means zero, deterministic seed',()=>{let c=cfg({duration:40}),a=E.build(c,42),b=E.build(c,42);assert.deepEqual(a,b);for(let k of E.TYPES){let count=Object.values(a.nodes).filter(n=>n.id.startsWith('m')&&n.task?.type===k).length;assert(Math.abs(count-a.length*c.weights[k]/100)<=1.1);}});
-test('shared joker cannot be restored by backtracking; zero disable',()=>{let s=E.create(cfg({jokers:2}),8,1000);E.help(s);solve(s);E.help(s,'orientation');E.back(s);assert.equal(s.jokers,0);assert.throws(()=>E.help(s));});
+test('a shared joker is charged once per task, even after reloading or going back',()=>{
+ let s=E.create(cfg({jokers:2}),8,1000);
+ const first=E.help(s);
+ assert.equal(s.jokers,1);
+ assert.deepEqual(E.help(s),first);
+ assert.equal(s.jokers,1);
+ solve(s);
+ assert.equal(E.helpStatus(s).unlocked,false);
+ E.help(s,'orientation');
+ assert.equal(s.jokers,0);
+ assert.throws(()=>E.help(s));
+ E.back(s);
+ s=JSON.parse(JSON.stringify(s));
+ assert(E.helpStatus(s).available);
+ assert.deepEqual(E.help(s),first);
+ assert.equal(s.jokers,0);
+ assert.equal(s.helps.length,2);
+ assert.equal(E.stats(s).jokers,2);
+ E.finish(s,'manual');
+ assert.throws(()=>E.help(s));
+ assert.throws(()=>E.help(E.create(cfg({jokers:0}),8)));
+});
 test('at zero the current task stays open until one valid submission',()=>{
  let s=E.create(cfg({duration:5}),2,1000);
  assert.equal(E.remaining(s,1000),300);
@@ -766,4 +787,102 @@ test('the Karo switch and text sizing preserve the original seven lines and pers
  assert.equal(work.value,divisionExample);
  render();
  assert.match(app.innerHTML,/font-size:19px;--cell:24px/);
+});
+
+test('two different walls pointing at the same mistake only cost one detour joker',()=>{
+ const s=E.create(cfg({jokers:2,deadEndLength:1}),51);
+ E.help(s);
+ solve(s,false);solve(s);
+ const wall=E.node(s).id;
+ assert(!E.helpStatus(s).unlocked);
+ const hint=E.help(s);
+ assert.equal(hint.type,'detour');
+ assert.equal(s.jokers,0);
+ assert.deepEqual(E.help(s),hint);
+ E.back(s);solve(s,false);
+ assert.notEqual(E.node(s).id,wall);
+ assert(E.helpStatus(s).available);
+ assert.deepEqual(E.help(s),hint);
+ assert.equal(s.helps.length,2);
+ assert.equal(E.stats(s).jokers,2);
+ E.jump(s,'m0');
+ assert.equal(E.help(s).type,'math');
+ solve(s);solve(s,false);solve(s);
+ assert(E.node(s).wall);
+ assert(!E.helpStatus(s).available);
+ assert.throws(()=>E.help(s));
+});
+const screenshotTask={q:'249 × 13',answer:3237,type:'mul',work:true};
+const screenshotHint='Zerlege 249 in 240 + 9.\n240 × 13 = 3120\n9 × 13 = 117\n3120 + 117 = ?';
+test('entry 23 is recognized with both manual and button copy, and old saves are rechecked',()=>{
+ const s=E.create(cfg({jokers:1}),5);
+ Object.assign(E.node(s).task,screenshotTask);
+ assert.equal(E.help(s).lines.join('\n'),screenshotHint);
+ const work=screenshotHint.replace('?','3237').replaceAll('\n','\n\n');
+ assert(M.reviewWork(screenshotTask,work,3237).valid);
+ assert.equal(M.reviewWork(screenshotTask,screenshotHint,3237).issue,'unfinished');
+ assert.deepEqual(M.reviewWork(screenshotTask,work.replace('240 + 9','240 + 8'),3237).errors,[1]);
+ assert.deepEqual(M.reviewWork(screenshotTask,work.replace('117','111'),3237).errors,[5]);
+ E.answer(s,3237,0,work);
+ E.finish(s,'manual');
+ s.attempts[0].workCheck={valid:false,issue:'format'};
+ const before=JSON.stringify(s.path);
+ E.refreshWorkChecks(s);
+ assert(s.attempts[0].workCheck.valid);
+ assert.equal(s.attempts[0].work,work);
+ assert.equal(JSON.stringify(s.path),before);
+ assert.equal(E.stats(s).right,1);
+ assert.equal(E.stats(s).jokers,1);
+});
+test('completed Joker text is readable across all exercise families',()=>{
+ const rand=E.rnd(241);
+ for(const type of E.TYPES)for(let i=0;i<100;i++){
+  const t=E.task(type,i%5+1,E.DEFAULT,rand);
+  const text=M.steps(t).join('\n').replace(/\?$/,String(t.answer));
+  assert(M.reviewWork(t,text,t.answer).valid,text);
+ }
+ const t={q:'158 : 3',type:'div',answer:52,remainder:2,work:true};
+ const work=M.steps(t).join('\n').replace('? + Rest','52 + 2');
+ assert(M.reviewWork(t,work,52,2).valid);
+});
+test('copy and free replay leave inputs, persisted joker count and clipboard fallback intact',async()=>{
+ const script=new (require('node:vm').Script)(require('node:fs').readFileSync(require.resolve('../app.js'),'utf8'));
+ const s=E.create(cfg({jokers:1}),11);
+ Object.assign(E.node(s).task,screenshotTask);
+ const key='mathLabyrinth.session.v1',store=new Map([[key,JSON.stringify(s)]]);
+ const handlers={},elements={},button={};
+ let copied,manual;
+ const navigator={clipboard:{async writeText(text){copied=text;}}};
+ const document={addEventListener(k,f){handlers[k]=f;},querySelector(){return button;},
+  getElementById(id){return elements[id]??={isConnected:true,addEventListener(k,f){this[k]=f;},
+   setAttribute(){},showModal(){this.open=true;},close(){this.open=false;},append(el){manual=el;}};},
+  createElement(){return {setAttribute(){},focus(){},select(){},setSelectionRange(a,b){this.selection=[a,b];}};}
+ };
+ const render=()=>script.runInNewContext({document,navigator,setInterval(){},
+  window:{MazeEngine:E,matchMedia:()=>({matches:false})},
+  localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)}
+ });
+ const click=action=>handlers.click({target:{closest:()=>({dataset:{action}})}});
+ render();
+ document.getElementById('work').value='eigene Notiz';
+ click('help');
+ assert.match(elements.modalContent.innerHTML,/Rechenhilfe \(1 Joker\)/);
+ click('useHelp');
+ assert.match(elements.modalContent.innerHTML,/Rechenweg kopieren/);
+ await elements.copyHelp.click();
+ assert.equal(copied,screenshotHint);
+ assert.equal(elements.helpNotice.textContent,'Kopiert!');
+ assert.equal(elements.work.value,'eigene Notiz');
+ assert.equal(JSON.parse(store.get(key)).jokers,0);
+ click('close');
+ render();
+ assert.match(elements.app.innerHTML,/Joker · gratis/);
+ click('help');
+ assert.match(elements.modalContent.innerHTML,/Rechenweg kopieren/);
+ assert.doesNotMatch(elements.modalContent.innerHTML,/1 Joker/);
+ navigator.clipboard=undefined;
+ await elements.copyHelp.click();
+ assert.equal(manual.value,screenshotHint);
+ assert.deepEqual(manual.selection,[0,screenshotHint.length]);
+ assert.equal(JSON.parse(store.get(key)).helps.length,1);
 });

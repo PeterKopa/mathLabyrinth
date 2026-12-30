@@ -339,26 +339,48 @@ function detour(s){
  if(!a)return null;
  return {id:a.id,title:a.title,task:a.task,value:a.value,work:a.work};
 }
-function help(s,mode='math',now=Date.now()){
- if(s.endedAt!==null||s.jokers<=0)throw Error('Kein Joker verfügbar.');
- const n=node(s),wall=n.wall||exploredEnds(s).has(n.id);
- let result;
- if(wall){
-  const origin=detour(s);
-  if(!origin)throw Error('Kein Abzweig gefunden.');
-  result={type:'detour',...origin};
- }else if(mode==='math'){
-  result={type:'math',lines:MathSteps.steps(n.task)};
- }else{
-  result={type:'orientation',lines:['Öffne das Wegbuch und prüfe die letzten Abzweigungen.']};
+// Re-evaluate only unrecognized notes from earlier saves. Leave both the
+// travelled route and the original submission unchanged.
+function refreshWorkChecks(s){
+ for(const a of s.attempts){
+  if(a.workCheck?.issue!=='format'||!a.work)continue;
+  const task=s.nodes[a.id]?.task;
+  if(!task||task.q!==a.task)continue;
+  const [value,rest]=String(a.value).split(' Rest ').map(Number);
+  a.workCheck=MathSteps.reviewWork(task,a.work,value,rest);
  }
- s.jokers--;
- s.helps.push({id:n.id,mode:result.type,at:now,target:result.id||n.id});
+}
+// A free replay belongs to the task the hint was about. Different walls
+// can point to the same turn, but math steps and directions are separate.
+function helpStatus(s,mode='math'){
+ const n=node(s),wall=n.wall||exploredEnds(s).has(n.id);
+ const type=wall?'detour':mode==='math'?'math':'orientation';
+ const target=wall?openMistake(s)?.id:n.id;
+ const unlocked=!!target&&s.helps.some(h=>h.mode===type&&(h.target??h.id)===target);
+ const available=s.endedAt===null&&!!target&&(unlocked||s.jokers>0);
+ return {type,target,unlocked,available};
+}
+function help(s,mode='math',now=Date.now()){
+ const {type,target,unlocked,available}=helpStatus(s,mode);
+ if(!available)throw Error('Kein Joker verfügbar.');
+ const n=node(s);
+ let result;
+ if(type==='detour'){
+  result={type,...detour(s)};
+ }else if(type==='math'){
+  result={type,lines:MathSteps.steps(n.task)};
+ }else{
+  result={type,lines:['Öffne das Wegbuch und prüfe die letzten Abzweigungen.']};
+ }
+ if(!unlocked){
+  s.jokers--;
+  s.helps.push({id:n.id,mode:type,at:now,target});
+ }
  return result;
 }
 // Old saves may have taken a detour for work alone. Keep the route intact,
 // but grade the numeric answers consistently in all summaries.
 function isCorrect(a){return a.value===a.expected;}
 function stats(s){let first=new Map(),corrected=new Set();for(let a of s.attempts){if(!first.has(a.id))first.set(a.id,a);else if(!isCorrect(first.get(a.id))&&isCorrect(a))corrected.add(a.id);}let per=[0,1].slice(0,s.config.players).map(p=>{let attempts=s.attempts.filter(a=>a.player===p),fst=[...first.values()].filter(a=>a.player===p);return {player:p,total:attempts.length,right:attempts.filter(isCorrect).length,first:fst.length,firstRight:fst.filter(isCorrect).length};});return {attempts:s.attempts.length,right:s.attempts.filter(isCorrect).length,first:first.size,firstRight:[...first.values()].filter(isCorrect).length,corrected:corrected.size,per,walls:s.walls.length,uniqueWalls:new Set(s.walls).size,returns:s.returns,returnSteps:s.returnSteps,jokers:s.config.jokers-s.jokers,takeovers:s.attempts.filter(a=>a.assigned!==a.player).length,seconds:Math.max(0,Math.floor(((s.endedAt??Date.now())-s.startedAt)/1000))};}
-const api={applyGrade,typesFor,gradeWeights,compatibleWeights,percentages,TYPES,LABEL,PRESETS,DEFAULT,DEAD_ENDS,deadEndRange,validate,rnd,task,build,create,node,remaining,finish,checkTime,answer,back,jump,journal,returnOptions,knownWall,exploredEnds,help,stats,isCorrect,exitWindow,changeRange,canReplace,openMistake,detour}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MazeEngine=api;
+const api={applyGrade,typesFor,gradeWeights,compatibleWeights,percentages,TYPES,LABEL,PRESETS,DEFAULT,DEAD_ENDS,deadEndRange,validate,rnd,task,build,create,node,remaining,finish,checkTime,answer,back,jump,journal,returnOptions,knownWall,exploredEnds,refreshWorkChecks,helpStatus,help,stats,isCorrect,exitWindow,changeRange,canReplace,openMistake,detour}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MazeEngine=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

@@ -26,6 +26,7 @@ if(state){
  config=setupConfig(state.config);
  E.applyGrade(state.config);
  state.config.weights={...config.weights};
+ E.refreshWorkChecks(state);
 }
 let step=0,mode=state?(state.endedAt!==null?'end':'play'):'setup',takeover=false;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -171,7 +172,7 @@ Probe: 52 · 3 + 2 = 158</pre></details>`}
 = 64</pre><p>Für 2⁵ könnt ihr auch 2^5 oder „2 hoch 5“ schreiben.</p></details>`:''}
   <h3>3 · Findet den Weg zurück</h3>
   <p>Wie viele Aufgaben nach einem falschen Abzweig bis zur Mauer kommen, hängt von eurer gewählten Stufe ab. Erst an der Mauer erinnert euch das Spiel ans Nachprüfen. Tippt im Wegbuch auf einen Ort auf der Karte, um die Rechnung zu sehen. Auch mehrere Schritte zurück sind kostenlos.</p>
-  <p>💎 Ein gemeinsamer Joker zeigt euch beim Rechnen die Schritte. An einer Mauer zeigt er, wo ihr falsch abgebogen seid.</p>
+  <p>💎 Ein gemeinsamer Joker zeigt euch beim Rechnen die Schritte. An einer Mauer zeigt er, wo ihr falsch abgebogen seid. Ihr könnt jede Hilfe kopieren und kostenlos wieder öffnen, auch wenn alle Joker verbraucht sind.</p>
   <h3>4 · Öffnet den Ausgang</h3>
   <p>Die Uhr läuft auch im Wegbuch und in Menüs weiter. Kurz vor Schluss öffnet eine richtige neue Aufgabe auf dem Hauptweg den Ausgang. Bei 0:00 dürft ihr die aktuelle Aufgabe in Ruhe fertig rechnen. Die Antwort zählt noch. Danach seht ihr die Auswertung.</p>
   <button class="primary" data-action="close">Verstanden</button></div>`);
@@ -284,7 +285,7 @@ function game(){
     <div class="toolbar nav-tools ${n.wall?'wall-buttons':''}">
      <button class="outline" data-action="history" aria-label="Wegbuch – Karte und Tagebuch">🗺 Wegbuch</button>
      <button class="outline" data-action="range">Zahlenbereich</button>
-     <button class="outline" data-action="help" ${state.jokers?'':'disabled'}>💎 Joker</button>
+     ${helpButton()}
      <button class="outline" data-action="guide">Spielanleitung</button>
     </div>
    </div>
@@ -329,28 +330,66 @@ function history(){
   document.getElementById('map-place').innerHTML=row(p.id,true);
  });
 }
+const freeHelpLabel='💎 Joker · gratis';
+function helpButton(){
+ const {available,unlocked}=E.helpStatus(state);
+ return `<button class="outline" data-action="help" ${available?'':'disabled'}>${unlocked?freeHelpLabel:'💎 Joker'}</button>`;
+}
 function helpMenu(){
- if(!state.jokers)return;
- const n=E.node(state),wall=n.wall||E.exploredEnds(state).has(n.id);
+ const {type,available,unlocked}=E.helpStatus(state);
+ if(!available)return;
+ if(unlocked)return useHelp();
+ const wall=type==='detour';
  showDialog('Joker einsetzen?',`<div class="stack"><p>${jewels()} · ${state.jokers} übrig</p>
-  <p>${wall?'Seht die Rechnung, die euch in diese Sackgasse geführt hat.':'Seht den Rechenweg. Den letzten Schritt löst ihr selbst.'}</p>
+  <p>${wall?'Seht die Rechnung, die euch in diese Sackgasse geführt hat.':'Seht den Rechenweg. Den letzten Schritt löst ihr selbst.'} Diese Hilfe könnt ihr danach kostenlos wieder öffnen.</p>
   <button class="primary" data-action="useHelp">${wall?'Abzweig zeigen':'Rechenhilfe'} (1 Joker)</button>
   <button class="outline" data-action="close">Keinen Joker verwenden</button></div>`);
 }
+async function copyHelp(text,notice){
+ try{
+  await navigator.clipboard.writeText(text);
+  notice.textContent='Kopiert!';
+ }catch{
+  // Local files and some browsers do not grant clipboard access.
+  if(!notice.isConnected)return;
+  notice.textContent='Der Text ist markiert. Wählt „Kopieren“ oder drückt ⌘C oder Strg+C.';
+  const field=document.createElement('textarea');
+  field.className='work-copy help-fallback';
+  field.readOnly=true;
+  field.wrap='off';
+  field.rows=Math.min(8,text.split('\n').length);
+  field.setAttribute('aria-label','Jokertext zum Kopieren');
+  field.value=text;
+  notice.append(field);
+  field.focus();
+  field.select();
+  field.setSelectionRange(0,text.length);
+ }
+}
 function useHelp(){
+ const {available,unlocked}=E.helpStatus(state);
+ if(!available)return;
  const h=E.help(state);
- persist();
- const j=document.getElementById('jewelStatus');
- j.textContent=jewels();j.setAttribute('aria-label',`${state.jokers} Joker`);
- document.querySelectorAll('[data-action=help]').forEach(b=>b.disabled=!state.jokers);
+ if(!unlocked){
+  persist();
+  const j=document.getElementById('jewelStatus');
+  j.textContent=jewels();j.setAttribute('aria-label',`${state.jokers} Joker`);
+  document.querySelector('[data-action=help]').textContent=freeHelpLabel;
+ }
  const wall=h.type==='detour';
  const content=wall?`<p>Am Ort „${esc(h.title)}“ seid ihr falsch abgebogen.</p>
    <div class="help-box"><strong>${formatQ(h.task)}</strong> · Eure Antwort: ${h.value}
     ${writtenWork(h.work)}</div>
    <button class="primary" data-action="jump" data-id="${esc(h.id)}">Zu dieser Aufgabe zurück</button>`:
   `<h3>${formatQ(E.node(state).task.q)}</h3><div class="help-box">${h.lines.map(line=>`<p class="help-step">${esc(line)}</p>`).join('')}</div>`;
+ const text=wall?[`Ort: ${h.title}`,h.task,`Eure Antwort: ${h.value}`,h.work].filter(Boolean).join('\n'):h.lines.join('\n');
  showDialog(wall?'Der falsche Abzweig':'Euer Rechenweg',`<div class="stack">${content}
-  <p class="muted">${state.jokers} Joker übrig</p><button class="outline" data-action="close">Weiterspielen</button></div>`);
+  <p class="muted">${state.jokers} Joker übrig · Erneut öffnen ist kostenlos.</p>
+  <div class="split help-actions"><button type="button" class="outline" id="copyHelp">${wall?'Hinweis kopieren':'Rechenweg kopieren'}</button>
+   <button class="${wall?'outline':'primary'}" data-action="close">Weiterspielen</button></div>
+  <div id="helpNotice" role="status"></div></div>`);
+ const notice=document.getElementById('helpNotice');
+ document.getElementById('copyHelp').addEventListener('click',()=>copyHelp(text,notice));
 }
 function workStatus(check){
  if(!check)return '';
@@ -362,6 +401,7 @@ function workNote(a){
  const check=a.workCheck;
  if(!check||check.valid)return '';
  if(check.issue==='missing')return 'Bei dieser Aufgabe hilft es, die Rechenschritte aufzuschreiben.';
+ if(check.issue==='unfinished')return 'Im Jokertext ist noch ein Fragezeichen offen.';
  if(check.issue==='format')return 'Die App konnte den Rechenweg nicht lesen. Schaut euch die Beispiele in der Anleitung an.';
  if(check.issue==='sum')return 'Die Teilergebnisse passen zusammen. Schreibt ihre Summe noch als letzte Zeile auf.';
  if(check.errors?.length)return 'Prüft '+(check.errors.length===1?'Zeile ':'die Zeilen ')+check.errors.join(', ')+'.';

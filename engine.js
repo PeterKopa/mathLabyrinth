@@ -48,7 +48,7 @@ function remaining(s,now=Date.now()){return Math.max(0,Math.ceil((s.config.durat
 function finish(s,reason,now=Date.now()){if(s.endedAt===null){s.endedAt=now;s.reason=reason;}return s;}
 function checkTime(s,now=Date.now()){if(s.endedAt===null&&remaining(s,now)===0)finish(s,'time',now);return s;}
 function answer(s,value,player,work='',now=Date.now()){
- checkTime(s,now);let n=node(s);if(s.endedAt!==null||!n.task)throw Error('An diesem Ort gibt es keine offene Aufgabe.');
+ checkTime(s,now);let n=node(s);if(s.endedAt!==null||!n.task||exploredEnds(s).has(n.id))throw Error('An diesem Ort gibt es keine offene Aufgabe.');
  if(!/^\d+$/.test(String(value).trim())||!Number.isSafeInteger(Number(value)))throw Error('Bitte eine ganze Zahl eingeben.');
  if(n.task.work&&!String(work).trim())throw Error('Bitte notiere auch deinen Rechenweg.');
  let assigned=s.assigned[n.id];if(player!==assigned&&!(s.config.players===2&&assigned===1&&player===0))throw Error('Ungültiger Spieler.');
@@ -59,7 +59,44 @@ function answer(s,value,player,work='',now=Date.now()){
 }
 function back(s,steps=1){if(s.endedAt!==null)return s;let n=Math.min(Math.max(0,Math.trunc(steps)),s.path.length-1);if(n){s.path.splice(-n);s.returns++;s.returnSteps+=n;s.lastDirection=null;}return s;}
 function jump(s,id){let i=s.path.lastIndexOf(id);if(i<0)throw Error('Dieser Ort liegt nicht auf eurem aktuellen Weg.');return back(s,s.path.length-1-i);}
+// These helpers use only the travelled path and the player's own journal.
+// Never use the correct answer or unvisited exits to suggest where to return.
+function journal(s){
+ const byId=new Map();
+ for(const a of s.attempts){
+  if(!byId.has(a.id))byId.set(a.id,{id:a.id,title:a.title,task:a.task,visits:[]});
+  byId.get(a.id).visits.push({player:a.player,value:a.value});
+ }
+ const route=[],archive=[];
+ for(const [index,id] of s.path.entries()){
+  const entry=byId.get(id);
+  if(entry)route.push({...entry,steps:s.path.length-1-index});
+ }
+ for(const entry of byId.values())if(!s.path.includes(entry.id))archive.push(entry);
+ return {route,archive};
+}
+function returnOptions(s,limit=2){
+ return journal(s).route.filter(a=>a.steps>0 && a.steps<=limit).reverse();
+}
+function knownWall(s){
+ return !!node(s).wall && s.walls.filter(id=>id===node(s).id).length>1;
+}
+// Collapse a fork only after BOTH paths have actually been explored to walls.
+// A single visited wall never gives information about the other exit.
+function exploredEnds(s){
+ const ends=new Set(s.walls);
+ const children=new Map();
+ for(const e of s.edges){
+  if(!children.has(e.from))children.set(e.from,new Set());
+  children.get(e.from).add(e.to);
+ }
+ for(const id of s.visited.slice().reverse()){
+  const next=children.get(id);
+  if(next?.size===2 && [...next].every(child=>ends.has(child)))ends.add(id);
+ }
+ return ends;
+}
 function help(s,mode='math'){if(s.endedAt!==null||s.jokers<=0)throw Error('Kein Joker verfügbar.');let n=node(s),msg;if(mode==='math'&&n.task)msg=n.task.hint;else msg='Schaut ins Rechentagebuch und prüft mehrere der letzten Entscheidungen. Ihr könnt jederzeit zurückgehen.';s.jokers--;s.helps.push({id:n.id,mode,at:Date.now()});return msg;}
 function stats(s){let first=new Map(),corrected=new Set();for(let a of s.attempts){if(!first.has(a.id))first.set(a.id,a);else if(!first.get(a.id).ok&&a.ok)corrected.add(a.id);}let per=[0,1].slice(0,s.config.players).map(p=>{let attempts=s.attempts.filter(a=>a.player===p),fst=[...first.values()].filter(a=>a.player===p);return {player:p,total:attempts.length,right:attempts.filter(a=>a.ok).length,first:fst.length,firstRight:fst.filter(a=>a.ok).length};});return {attempts:s.attempts.length,right:s.attempts.filter(a=>a.ok).length,first:first.size,firstRight:[...first.values()].filter(a=>a.ok).length,corrected:corrected.size,per,walls:s.walls.length,uniqueWalls:new Set(s.walls).size,returns:s.returns,returnSteps:s.returnSteps,jokers:s.config.jokers-s.jokers,takeovers:s.attempts.filter(a=>a.assigned!==a.player).length,seconds:Math.max(0,Math.floor(((s.endedAt??Date.now())-s.startedAt)/1000))};}
-const api={TYPES,LABEL,PRESETS,DEFAULT,validate,rnd,task,build,create,node,remaining,finish,checkTime,answer,back,jump,help,stats}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MazeEngine=api;
+const api={TYPES,LABEL,PRESETS,DEFAULT,validate,rnd,task,build,create,node,remaining,finish,checkTime,answer,back,jump,journal,returnOptions,knownWall,exploredEnds,help,stats}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MazeEngine=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

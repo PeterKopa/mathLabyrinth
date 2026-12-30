@@ -16,7 +16,9 @@ Alternativ statisch hosten, z. B. lokal mit `python3 -m http.server 8000` im Rep
 - 5–40 Minuten pro Runde; 0–3 gemeinsame Hinweisjoker.
 - Aufgabe beantworten und den freigelegten Weg erkunden. Richtige und falsche Antworten sind unterwegs nicht als solche markiert.
 - Ein falscher Abzweig vom Hauptweg endet nach 1–3 weiteren Rechnungen an einer Mauer, auch wenn diese Rechnungen richtig sind. Weitere Entscheidungen innerhalb des Seitenwegs bleiben Teil dieses Seitenwegs.
-- Rechentagebuch und Karte zeigen nur erkundete Informationen. Zurückgehen bzw. die ursprüngliche Aufgabe erneut aufrufen ist jederzeit kostenlos; verbrauchte Joker bleiben verbraucht.
+- An einer Mauer zeigen die Rücktasten die Aufgaben der letzten bis zu vier Stationen. Wähle eine davon, um sie zu prüfen. Nach dem Zurückgehen kannst du auch ohne erneute Eingabe einen oder zwei Schritte weiter zurück.
+- Im Tagebuch hat jeder Ort genau einen Eintrag. Tippe auf die Zahl der Versuche, um alle Antworten zu sehen. Die Karte und das Tagebuch erlauben Sprünge zu früheren Orten auf dem aktuellen Weg. Verlassene Wege bleiben zum Nachlesen erhalten.
+- Wenn beide Wege von einem Ort aus bereits vollständig bis zu Mauern erkundet wurden, zeigt die App dort die bisherige Antwort und die Rückwege. Dieselbe Rechnung muss dort nicht erneut eingegeben werden. Unbekannte Abzweigungen bleiben geheim. Zurückgehen bzw. die ursprüngliche Aufgabe erneut aufrufen ist jederzeit kostenlos; verbrauchte Joker bleiben verbraucht.
 - Das Labyrinth wird beim Start fest erzeugt. Die Schwierigkeit steigt auf dem Hauptweg und sinkt auf den Seitenwegen. Die Länge ist eine Schätzung anhand der gewählten Dauer (4–21 direkte Aufgaben), kein garantiertes Zeitbudget. Der Timer beendet die Runde ohne einen erfundenen Erfolg.
 - Ein kopierbarer Markdown-Bericht enthält Ergebnisse, Erstantworten, Korrekturen, Rechnungen, Rechenwege, Zeit und Teamstatistik. Der Spielstand wird soweit möglich lokal im Browser gespeichert. Beim Löschen der Browserdaten geht er verloren.
 

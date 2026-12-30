@@ -36,12 +36,73 @@ function avatarChoices(){return Array.from({length:config.players},(_,i)=>`<div 
 function updateTotal(){let s=sum(),el=document.getElementById('sum'),tot=document.getElementById('total'),btn=document.getElementById('nextBtn');if(el)el.textContent=`${s} %`;if(tot)tot.classList.toggle('bad',s!==100);if(btn)btn.disabled=s!==100;}
 function formatQ(q){return esc(q).replace(/\^(\d+)/g,'<sup>$1</sup>');}
 function currentTask(){let n=E.node(state),assigned=state.assigned[n.id],p=takeover&&assigned===1?0:assigned,prev=state.attempts.slice().reverse().find(a=>a.id===n.id);return `<form class="task-panel" id="answerForm"><div class="row between"><div class="active-player"><span>${state.config.avatars[p]}</span> Spieler ${p+1} ist dran</div>${assigned===1?`<button type="button" class="quiet" data-action="takeover">${takeover?'Spieler 2 rechnet':'Spieler 1 übernimmt'}</button>`:''}</div><div class="formula" aria-label="${esc(n.task.q)}">${formatQ(n.task.q)}</div>${prev?`<div class="muted">Bisherige Antwort: ${prev.value}</div>`:''}${n.task.work?`<label class="muted" for="work">Rechenweg</label><textarea class="work-input" id="work" placeholder="Notiere deinen Rechenweg" rows="2" required></textarea>`:''}<div class="answer-row"><input id="result" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]+" aria-label="Ergebnis" placeholder="Ergebnis" required><button type="submit" class="primary">Nebel lichten</button></div><p class="notice" id="answerError" role="alert"></p></form>`;}
-function game(){let n=E.node(state);header.innerHTML='<span>⏱ <span id="headerTimer" class="timer"></span></span>';let direction=state.lastDirection?`Der Nebel lichtet sich nach ${state.lastDirection}. `:'';let narration=n.wall?`${direction}Vor euch steht eine Steinmauer. Kein Durchgang ist zu sehen.`:state.path.length===1?'Überall liegt Morgennebel. Eine Rechnung weist euch den Weg.':`${direction}${DESC[n.art]||'Ihr entdeckt einen neuen Schauplatz.'}`;if(!state.lastDirection&&state.path.length>1&&!n.wall)narration='Ihr seid wieder an diesem Schauplatz.';
- app.innerHTML=`<div class="card"><div class="session"><span>${state.config.avatars.slice(0,state.config.players).join(' ')} · ${state.attempts.length} Rechenschritte</span><span id="jewelStatus" class="jewels" aria-label="${state.jokers} Joker">${jewels()}</span></div>${scene(n,state.config)}<div class="game-body"><p class="narration">${esc(narration)}</p>${n.wall?`<h2>Sackgasse</h2><div class="wall-buttons"><button class="outline" data-action="back" data-value="1">← 1 Schritt zurück</button><button class="outline" data-action="back" data-value="2">↶ 2 Schritte zurück</button><button class="outline" data-action="history">📜 Rechentagebuch</button><button class="outline" data-action="help" ${state.jokers?'':'disabled'}>💎 Orientierungshilfe</button></div>`:currentTask()}<div class="toolbar"><button class="outline" data-action="back" data-value="1" ${state.path.length===1?'disabled':''}>← Zurück</button><button class="outline" data-action="history">📜 Tagebuch</button><button class="outline" data-action="map">🗺 Karte</button><button class="outline" data-action="help" ${state.jokers?'':'disabled'}>💎 Joker</button></div></div></div><div class="footlink"><button class="quiet" data-action="confirmEnd">Spiel beenden</button></div>`;tick(false);
- let result=document.getElementById('result');if(result&&window.matchMedia('(pointer:fine)').matches&&!E.node(state).task.work)result.focus({preventScroll:true});
+function stepLabel(count){return count===1?'1 Schritt zurück':count+' Schritte zurück';}
+function returnButtons(expanded){
+ const options=E.returnOptions(state,expanded?4:2);
+ if(!options.length)return '';
+ return `<div class="return-options">${options.map(({steps,task,title})=>
+  `<button class="outline" data-action="back" data-value="${steps}" aria-label="${stepLabel(steps)} zu ${esc(title)}, ${esc(task)}">← ${stepLabel(steps)} <strong>${formatQ(task)}</strong></button>`
+ ).join('')}</div>`;
 }
-function history(){let rows=state.attempts.map((a,i)=>`<tr><td>${i+1}</td><td>${esc(state.config.avatars[a.player])}</td><td>${formatQ(a.task)}</td><td class="num">${a.value}</td><td>${state.path.includes(a.id)?`<button class="history-btn" data-action="jump" data-id="${esc(a.id)}" aria-label="Zurück zu Rechnung ${i+1}">↶</button>`:'—'}</td></tr>`).join('');showDialog('Rechentagebuch',`<p class="muted">Frühere Antworten – ohne Bewertung. ↶ führt zum Ort auf eurem aktuellen Weg zurück.</p><div class="table-wrap"><table class="report-table"><thead><tr><th>Nr.</th><th>Figur</th><th>Rechnung</th><th class="num">Antwort</th><th>Zurück</th></tr></thead><tbody>${rows||'<tr><td colspan="5">Noch keine Antworten.</td></tr>'}</tbody></table></div>`);}
-function map(){const curr=E.node(state).id;function branch(id,dir=''){let n=state.nodes[id],edges=state.edges.filter(e=>e.from===id);return `<li>${dir?`<span class="map-dir">${esc(dir)}</span>`:''}<span class="map-node ${id===curr?'current':''}">${n.wall?'🧱 ':n.exit?'☀️ ':''}${esc(n.title)}${id===curr?' · Ihr seid hier':''}</span>${edges.length?`<ul>${edges.map(e=>branch(e.to,e.dir)).join('')}</ul>`:''}</li>`;}showDialog('Eure erkundete Karte',`<p class="muted">Nur bereits besuchte Orte und sichtbar gewordene Wege.</p><ul class="map-tree">${branch('m0')}</ul>`);}
+function game(){
+ const n=E.node(state),known=E.knownWall(state),closed=!n.wall&&E.exploredEnds(state).has(n.id);
+ const revisiting=!state.lastDirection&&state.attempts.some(a=>a.id===n.id);
+ const direction=state.lastDirection?`Der Nebel lichtet sich nach ${state.lastDirection}. `:'';
+ let narration=state.path.length===1?'Überall liegt Morgennebel. Eine Rechnung weist euch den Weg.':direction+DESC[n.art];
+ if(revisiting)narration='Ihr könnt die Aufgabe neu rechnen oder weiter zurückgehen.';
+ if(n.wall)narration=known?'Diese Mauer kennt ihr schon. Ihr könnt auch mehrere Schritte zurückgehen.':'Vor euch steht eine Steinmauer. Wohin möchtet ihr zurückgehen?';
+ if(closed)narration='Ihr habt beide Wege von hier bis zu einer Mauer erkundet. Geht weiter zurück.';
+ const review=closed?`<div class="task-panel"><h3>${formatQ(n.task.q)}</h3><span>Letzte Antwort: ${state.attempts.slice().reverse().find(a=>a.id===n.id).value}</span></div>`:'';
+ header.innerHTML='<span>⏱ <span id="headerTimer" class="timer"></span></span>';
+ app.innerHTML=`<div class="card">
+   <div class="session"><span>${state.config.avatars.slice(0,state.config.players).map(esc).join(' ')} · ${state.attempts.length} Rechenschritte</span><span id="jewelStatus" class="jewels" aria-label="${state.jokers} Joker">${jewels()}</span></div>
+   ${scene(n,state.config)}
+   <div class="game-body">
+    ${n.wall?'<h2>Sackgasse</h2>':''}
+    <p class="narration" role="status">${esc(narration)}</p>
+    ${n.wall?'':closed?review:currentTask()}
+    ${returnButtons(n.wall||closed)}
+    <div class="toolbar nav-tools ${n.wall?'wall-buttons':''}">
+     <button class="outline" data-action="history">📜 ${n.wall?'Rechentagebuch':'Tagebuch'}</button>
+     <button class="outline" data-action="map">🗺 Karte</button>
+     <button class="outline" data-action="help" ${state.jokers?'':'disabled'}>💎 ${n.wall?'Orientierung':'Joker'}</button>
+    </div>
+   </div>
+  </div><div class="footlink"><button class="quiet" data-action="confirmEnd">Spiel beenden</button></div>`;
+ tick(false);
+ const result=document.getElementById('result');
+ if(result&&window.matchMedia('(pointer:fine)').matches&&!n.task.work)result.focus({preventScroll:true});
+}
+function journalRow(entry){
+ const {id,title,task,visits,steps}=entry;
+ const last=visits.at(-1);
+ const attempts=visits.length>1?`<details><summary>${visits.length} Versuche</summary>
+   <ol>${visits.map(a=>`<li>${esc(person(a.player))} · ${a.value}</li>`).join('')}</ol></details>`:'';
+ const back=steps>0?`<button class="history-btn" data-action="jump" data-id="${esc(id)}" aria-label="${stepLabel(steps)} zu ${esc(title)}">↶ ${stepLabel(steps)}</button>`:steps===0?'<span class="pill">Ihr seid hier</span>':'';
+ return `<li class="journal-row"><div><strong>${esc(title)}</strong>
+   <div>${formatQ(task)} · ${esc(state.config.avatars[last.player])} Antwort: ${last.value}</div>
+   ${attempts}</div>${back}</li>`;
+}
+function history(){
+ const {route,archive}=E.journal(state);
+ showDialog('Rechentagebuch',`<p class="muted">Jeder Ort steht einmal im Buch. Die Pfeile führen direkt zur früheren Aufgabe.</p>
+   <h3 class="journal-heading">Aktueller Weg</h3>
+   ${route.length?`<ul class="journal">${route.map(journalRow).join('')}</ul>`:'<p>Noch keine Antworten.</p>'}
+   ${archive.length?`<details class="journal-heading"><summary>Frühere Wege (${archive.length} Orte)</summary><ul class="journal">${archive.map(journalRow).join('')}</ul></details>`:''}`);
+}
+function map(){
+ const current=E.node(state).id,ends=E.exploredEnds(state);
+ function branch(id,dir=''){
+  const n=state.nodes[id],edges=state.edges.filter(e=>e.from===id),onRoute=state.path.includes(id);
+  const title=n.wall?'🧱 Sackgasse':esc(n.title);
+  const label=title+(id===current?' · Ihr seid hier':'')+(ends.has(id)&&!n.wall?' · Wege erkundet':'');
+  const item=onRoute&&id!==current?`<button class="map-node" data-action="jump" data-id="${esc(id)}">${label} ↶</button>`:`<span class="map-node ${id===current?'current':''}">${label}</span>`;
+  return `<li class="${onRoute?'on-route':''}">${dir?`<span class="map-dir">${esc(dir)}</span>`:''}${item}
+   ${edges.length?`<ul>${edges.map(e=>branch(e.to,e.dir)).join('')}</ul>`:''}</li>`;
+ }
+ showDialog('Eure Karte',`<p class="muted">↶ führt zurück zu einem Ort auf eurem Weg. 🧱 zeigt besuchte Sackgassen.</p>
+   <ul class="map-tree">${branch(state.path[0])}</ul>`);
+}
 function helpMenu(){if(!state.jokers)return;showDialog('Gemeinsame Hilfejoker',`<div class="stack"><p>${jewels()} · ${state.jokers} verfügbar</p>${E.node(state).task?'<button class="outline" data-action="useHelp" data-value="math">Rechenhilfe (1 Joker)</button>':''}<button class="outline" data-action="useHelp" data-value="orientation">Orientierungshilfe (1 Joker)</button><button class="quiet" data-action="close">Keinen Joker verwenden</button></div>`);}
 function useHelp(kind){try{let msg=E.help(state,kind);persist();let j=document.getElementById('jewelStatus');if(j){j.textContent=jewels();j.setAttribute('aria-label',`${state.jokers} Joker`);}document.querySelectorAll('[data-action=help]').forEach(b=>b.disabled=!state.jokers);showDialog('Ein magischer Hinweis',`<div class="stack"><p class="help-box">${esc(msg)}</p><p class="muted">${state.jokers} Joker verbleiben.</p><button class="primary" data-action="close">Weiterspielen</button></div>`);}catch(e){showDialog('Joker',`<p>${esc(e.message)}</p>`);}}
 function reportText(){let st=E.stats(state),lines=['# mathLabyrinth – Spielbericht','',`- Ergebnis: ${state.reason==='exit'?'Ausgang gefunden':state.reason==='time'?'Zeit abgelaufen':'Spiel beendet'}`,`- Datum: ${new Date(state.startedAt).toISOString()}`,`- Klasse: ${state.config.grade}`,`- Spieldauer: ${fmt(st.seconds)} (Limit: ${state.config.duration} Min.)`,`- Antworten: ${st.right}/${st.attempts} richtig`,`- Erstantworten: ${st.firstRight}/${st.first} richtig`,`- Korrigierte Erstantworten: ${st.corrected} (Hilfen gesondert dokumentiert)`,`- Sackgassen: ${st.walls} (${st.uniqueWalls} unterschiedliche)`,`- Rückkehrentscheidungen: ${st.returns} (${st.returnSteps} Schritte)`,`- Joker genutzt: ${st.jokers}/${state.config.jokers}`,`- Freiwillige Aufgabenübernahmen: ${st.takeovers}`,'','## Aufgabenmix (gewünscht / Erstantworten)'];let first=new Map();for(let a of state.attempts)if(!first.has(a.id))first.set(a.id,a);for(let k of E.TYPES){let a=[...first.values()].filter(x=>x.type===k);lines.push(`- ${labels[k]}: ${state.config.weights[k]} % / ${a.length} Aufgaben (${a.filter(x=>x.ok).length} richtig)`);}lines.push('','## Spieler');for(let p of st.per)lines.push(`- Spieler ${p.player+1} (${state.config.avatars[p.player]}): ${p.right}/${p.total} Antworten richtig; ${p.firstRight}/${p.first} Erstantworten richtig.`);lines.push('','## Rechnungen','| Nr. | Spieler | Rechnung | Antwort | Lösung | Ergebnis | Joker | Rechenweg |','| --- | --- | --- | --- | --- | --- | --- | --- |');for(let [i,a] of state.attempts.entries())lines.push(`| ${i+1} | ${a.player+1} | ${a.task} | ${a.value} | ${a.expected} | ${a.ok?'Richtig':'Falsch'} | ${a.helped?'Ja':'Nein'} | ${a.work.replace(/\|/g,'\\|').replace(/\r?\n/g,'; ')} |`);lines.push('','Hinweis: Die App bewertet das numerische Ergebnis. Freitext-Rechenwege werden dokumentiert, aber nicht automatisch mathematisch geprüft. Unterstützung durch einen Mitspieler ist ohne zusätzliche Angabe nicht messbar.');return lines.join('\n');}

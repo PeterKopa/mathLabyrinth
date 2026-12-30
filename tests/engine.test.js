@@ -11,3 +11,78 @@ test('requested weight mix approximated on direct route, zero means zero, determ
 test('shared joker cannot be restored by backtracking; zero disable',()=>{let s=E.create(cfg({jokers:2}),8,1000);E.help(s);solve(s);E.help(s,'orientation');E.back(s);assert.equal(s.jokers,0);assert.throws(()=>E.help(s));});
 test('time limit stops without fabricated exit',()=>{let s=E.create(cfg({duration:5}),2,1000);assert.equal(E.remaining(s,1000),300);E.checkTime(s,301000);assert.equal(s.reason,'time');assert(!E.node(s).exit);assert.throws(()=>solve(s));});
 test('requires a work entry for complicated tasks and rejects malformed answer without moving',()=>{let c=cfg({weights:{mul:100,add:0,sub:0,pow:0,div:0,mix:0},mulMode:'large'}),s=E.create(c,12,1000);assert.throws(()=>E.answer(s,'1e2',0,'work',1001));assert.throws(()=>E.answer(s,10,0,'',1001));assert.equal(s.path.length,1);assert.equal(s.attempts.length,0);});
+
+function screenshotRound(){
+ const s=E.create(cfg({duration:10}),1,1000);
+ Object.assign(s.nodes.m0.task,{q:'6 × 9',answer:54,work:false});
+ Object.assign(s.nodes.b0.task,{q:'50 × 11',answer:550,work:true});
+ assert(s.nodes.b0a.wall&&s.nodes.b0b.wall);
+ E.answer(s,42,0,'',1100);
+ E.answer(s,55,0,'50 × 10 + 50',1200);
+ return s;
+}
+test('screenshot: one journal row per location, both known walls stop the loop',()=>{
+ let s=screenshotRound();
+ assert.equal(E.knownWall(s),false);
+ assert.deepEqual(E.returnOptions(s,4).map(x=>[x.steps,x.task]),[[1,'50 × 11'],[2,'6 × 9']]);
+ E.back(s,1);
+ assert(!E.exploredEnds(s).has('b0'));
+ E.answer(s,55,0,'50 × 10 + 50',1300);
+ assert(E.knownWall(s));
+ E.back(s);
+ E.answer(s,550,0,'500 + 50',1400);
+ assert(E.node(s).wall);
+ assert(!E.knownWall(s));
+ s=JSON.parse(JSON.stringify(s));
+ const {route,archive}=E.journal(s);
+ assert.equal(archive.length,0);
+ assert.equal(route.length,2);
+ assert.deepEqual(route[1].visits.map(a=>a.value),[55,55,550]);
+ assert(!JSON.stringify(route).includes('expected'));
+ assert(!JSON.stringify(route).includes('"ok"'));
+ E.back(s,1);
+ assert(E.exploredEnds(s).has('b0'));
+ assert(!E.exploredEnds(s).has('m0'));
+ assert.throws(()=>E.answer(s,550,0,'500 + 50',1500));
+ assert.equal(s.attempts.length,4);
+ E.jump(s,'m0');
+ assert.equal(E.node(s).task.q,'6 × 9');
+ assert.equal(s.jokers,3);
+ E.answer(s,54,0,'',1600);
+ assert.equal(E.node(s).id,'m1');
+ assert.equal(E.journal(s).archive.length,1);
+ assert.throws(()=>E.jump(s,'b0'));
+ assert.equal(E.stats(s).corrected,2);
+ assert.equal(E.stats(s).attempts,5);
+});
+test('a return step counts places, never the number of attempts or matching texts',()=>{
+ const s=screenshotRound();
+ E.back(s,2);
+ E.answer(s,54,0,'',1300);
+ Object.assign(E.node(s).task,{q:'6 × 9',answer:54,work:false});
+ E.answer(s,54,0,'',1400);
+ const route=E.journal(s).route;
+ assert.equal(route.length,2);
+ assert.deepEqual(route.map(row=>row.steps),[2,1]);
+ assert.equal(route[0].task,route[1].task);
+ assert.notEqual(route[0].id,route[1].id);
+ assert(!E.journal(s).archive[0].steps);
+});
+test('all delayed walls offer the full return distance without using a joker',()=>{
+ const depths=new Set();
+ for(let seed=0;seed<70;seed++){
+  const s=E.create(cfg({duration:40}),seed,1000);
+  solve(s,true);solve(s,true);solve(s,false);
+  while(!E.node(s).wall)solve(s,true);
+  const steps=s.path.length-1-2;
+  depths.add(steps);
+  assert(E.returnOptions(s,4).some(o=>o.steps===steps&&o.id==='m2'));
+  assert.equal(E.exploredEnds(s).size,1);
+  E.back(s,steps);
+  assert.equal(E.node(s).id,'m2');
+  solve(s,true);
+  assert.equal(E.node(s).id,'m3');
+  assert.equal(s.jokers,3);
+ }
+ assert.deepEqual([...depths].sort(),[2,3,4]);
+});

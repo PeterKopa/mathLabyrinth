@@ -135,3 +135,38 @@ for(const type of [chromium,webkit])test(type.name()+': preserve work, answer an
   assert(state.attempts[0].ok);
  }finally{await browser?.close();server.close();}
 });
+
+for(const type of [chromium,webkit])test(type.name()+': grade filters and live shares in setup',async()=>{
+ const server=await startServer();
+ let browser;
+ try{
+  browser=await type.launch({headless:true});
+  const page=await browser.newPage({viewport:{width:375,height:812}});
+  await page.goto('http://127.0.0.1:'+server.address().port+'/');
+  const action=name=>page.locator('[data-action="'+name+'"]');
+  for(const grade of [3,4,5]){
+   await page.locator('[data-action=grade][data-value="'+grade+'"]').click();
+   await action('guide').click();
+   assert.equal((await page.locator('#modalContent').innerText()).includes('2³'),grade===5);
+   await action('close').click();
+   await action('next').click();
+   assert.equal(await page.locator('#weight-pow,#weight-mix').count(),grade===5?2:0);
+   assert.equal(await page.locator('.weight').count(),grade===5?6:4);
+   for(const field of await page.locator('.weight input[type=number]').all())await field.fill('0');
+   assert(await action('next').isDisabled());
+   await page.locator('#num-add').fill('20');
+   await page.locator('#num-mul').fill('30');
+   assert.equal(await page.locator('#share-add').innerText(),'40 %');
+   assert.equal(await page.locator('#share-mul').innerText(),'60 %');
+   await page.locator('#num-add').fill('80');
+   await page.locator('#num-mul').fill('80');
+   assert.equal(await page.locator('#share-add').innerText(),'50 %');
+   assert.equal(await page.locator('#sum').innerText(),'100 %');
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   await action('next').click();
+   await action('prev').click();
+   assert.equal(await page.locator('#num-mul').inputValue(),'80');
+   await action('prev').click();
+  }
+ }finally{await browser?.close();server.close();}
+});

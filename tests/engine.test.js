@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),E=require('../engine.js');
 const cfg=overrides=>({...JSON.parse(JSON.stringify(E.DEFAULT)),...overrides});
 const solve=(s,correct=true,now=1001)=>{let n=E.node(s);return E.answer(s,n.task.answer+(correct?0:1),s.assigned[n.id],n.task.q,now);};
-test('all category weights and bounds are validated',()=>{assert.throws(()=>E.validate(cfg({duration:41})));assert.throws(()=>E.validate(cfg({duration:4})));assert.throws(()=>E.validate(cfg({weights:{...E.DEFAULT.weights,add:16}})));assert.throws(()=>E.validate(cfg({jokers:4})));assert.throws(()=>E.validate(cfg({players:3})));for(let g of [3,4,5])assert(E.validate(cfg({grade:g,weights:E.PRESETS[g]})));});
+test('all category weights and bounds are validated',()=>{assert.throws(()=>E.validate(cfg({duration:41})));assert.throws(()=>E.validate(cfg({duration:4})));assert.throws(()=>E.validate(cfg({weights:{...E.DEFAULT.weights,add:101}})));assert.throws(()=>E.validate(cfg({jokers:4})));assert.throws(()=>E.validate(cfg({players:3})));for(let g of [3,4,5])assert(E.validate(cfg({grade:g,weights:E.PRESETS[g]})));});
 test('each difficulty produces all and only its specified distances',()=>{
  const ranges={easy:[0,1],medium:[0,1,2],hard:[1,2],veryHard:[0,1,2,3]};
  assert.deepEqual(Object.keys(E.DEAD_ENDS),Object.keys(ranges));
@@ -30,7 +30,7 @@ test('each difficulty produces all and only its specified distances',()=>{
 test('backtracking restores exact question and direction, and a correction opens a different route',()=>{let s=E.create(cfg({duration:10}),7,1000);let q=E.node(s).task.q;solve(s,false);let bad=s.lastDirection;let steps=1;while(!E.node(s).wall){solve(s,true);steps++;}assert(steps>=1&&steps<=3);let previous=steps;E.back(s,previous);assert.equal(E.node(s).task.q,q);solve(s,false);assert.equal(s.lastDirection,bad);E.back(s,1);solve(s,true);assert.notEqual(s.lastDirection,bad);assert.equal(E.node(s).id,'m1');assert.equal(E.stats(s).corrected,1);});
 test('correct uninterrupted route reaches real exit; solo and 75:25 assignment',()=>{for(let count of [1,2]){let s=E.create(cfg({players:count,duration:40}),9,1000);let i=0;while(!E.node(s).exit&&i<80){assert.equal(s.assigned[E.node(s).id],count===2&&i%4===3?1:0);solve(s,true,1000+(i+1)*30000);i++;}assert.equal(s.reason,'exit');assert.equal(i,79);assert.equal(E.stats(s).right,i);}});
 test('takeover does not change original assignment and retries keep it',()=>{let s=E.create(cfg({duration:20}),4,1000);for(let i=0;i<3;i++)solve(s);let n=E.node(s);assert.equal(s.assigned[n.id],1);E.answer(s,n.task.answer,0,n.task.q,1001);assert.equal(E.stats(s).takeovers,1);E.back(s);assert.equal(E.node(s).id,n.id);assert.equal(s.assigned[n.id],1);});
-test('zero weights never occur; subtraction nonnegative, division exact, modes and digit limits observed',()=>{for(let g of [3,4,5])for(let t of E.TYPES)for(let mode of ['small','large','both']){let c=cfg({grade:g,mulMode:mode,divMode:mode,addDigits:2,subDigits:2,weights:Object.fromEntries(E.TYPES.map(k=>[k,k===t?100:0]))});let m=E.build(c,17);for(let n of Object.values(m.nodes)){if(!n.task)continue;let q=n.task;assert.equal(q.type,t);assert(Number.isSafeInteger(q.answer)&&q.answer>=0);if(t==='sub'||t==='add')assert(q.q.split(/\D+/).filter(Boolean).every(v=>Number(v)<100));if(t==='div'){let [a,b]=q.q.split(' : ').map(Number);assert.equal(a/b,q.answer);assert.equal(a%b,0);if(mode==='small')assert(a<=100&&b<=10);}if(t==='mul'&&mode==='small')assert(q.q.split(' × ').map(Number).every(x=>x<=10));}}});
+test('zero weights never occur; subtraction nonnegative, division exact, modes and digit limits observed',()=>{for(let g of [3,4,5])for(let t of E.typesFor(g))for(let mode of ['small','large','both']){let c=cfg({grade:g,mulMode:mode,divMode:mode,addDigits:2,subDigits:2,weights:Object.fromEntries(E.TYPES.map(k=>[k,k===t?100:0]))});let m=E.build(c,17);for(let n of Object.values(m.nodes)){if(!n.task)continue;let q=n.task;assert.equal(q.type,t);assert(Number.isSafeInteger(q.answer)&&q.answer>=0);if(t==='sub'||t==='add')assert(q.q.split(/\D+/).filter(Boolean).every(v=>Number(v)<100));if(t==='div'){let [a,b]=q.q.split(' : ').map(Number);assert.equal(a/b,q.answer);assert.equal(a%b,0);if(mode==='small')assert(a<=100&&b<=10);}if(t==='mul'&&mode==='small')assert(q.q.split(' × ').map(Number).every(x=>x<=10));}}});
 test('requested weight mix approximated on direct route, zero means zero, deterministic seed',()=>{let c=cfg({duration:40}),a=E.build(c,42),b=E.build(c,42);assert.deepEqual(a,b);for(let k of E.TYPES){let count=Object.values(a.nodes).filter(n=>n.id.startsWith('m')&&n.task?.type===k).length;assert(Math.abs(count-a.length*c.weights[k]/100)<=1.1);}});
 test('shared joker cannot be restored by backtracking; zero disable',()=>{let s=E.create(cfg({jokers:2}),8,1000);E.help(s);solve(s);E.help(s,'orientation');E.back(s);assert.equal(s.jokers,0);assert.throws(()=>E.help(s));});
 test('at zero the current task stays open until one valid submission',()=>{
@@ -275,6 +275,77 @@ test('math joker steps end with the actual final calculation across all task fam
   assert.equal(M.evaluate(lines.at(-1).split('=')[0]).value,t.answer);
   for(const line of lines.filter(l=>l.includes(' = ')&&!l.includes('?'))){
    const [q,a]=line.split(' = ');assert.equal(M.evaluate(q).value,Number(a));
+  }
+ }
+});
+
+const mix=overrides=>({mul:0,add:0,sub:0,pow:0,div:0,mix:0,...overrides});
+test('proportional shares scale up and down and retain zeros',()=>{
+ for(const [a,b] of [[20,30],[60,90],[40,60]]){
+  const weights=mix({add:a,sub:b});
+  assert(E.validate(cfg({weights})));
+  assert.deepEqual(E.percentages(weights),mix({add:40,sub:60}));
+  const s=E.create(cfg({weights}),53,0);
+  for(let i=0;i<100;i++)solve(s,true,i*1000);
+  assert.equal(s.attempts.filter(x=>x.type==='add').length,40);
+  assert.equal(s.attempts.filter(x=>x.type==='sub').length,60);
+ }
+ assert.deepEqual(E.percentages(mix({pow:3})),mix({pow:100}));
+ assert.deepEqual(E.percentages(mix({add:80,sub:80})),mix({add:50,sub:50}));
+ assert.equal(E.percentages(mix()),null);
+ assert.throws(()=>E.validate(cfg({weights:mix()})),/mindestens eine/);
+ for(const value of [-1,0.5,NaN,'20',101])assert.throws(()=>E.validate(cfg({weights:mix({mul:4,div:value})})));
+});
+test('rounded percentages total 100 and small shares are never dropped',()=>{
+ const r=E.rnd(393);
+ for(let i=0;i<1000;i++){
+  const weights=Object.fromEntries(E.TYPES.map(k=>[k,Math.floor(r()*101)]));
+  const shares=E.percentages(weights);
+  assert.equal(Object.values(shares).reduce((sum,v)=>sum+Math.round(v*10),0),1000);
+  for(const k of E.TYPES)assert.equal(shares[k]>0,weights[k]>0);
+ }
+ const weights=mix({mul:1,add:100,sub:100,div:100,pow:100,mix:100});
+ const s=E.create(cfg({weights}),9,0);
+ for(let i=0;i<501;i++)solve(s,true,i*1000);
+ for(const k of E.TYPES)assert.equal(s.attempts.filter(a=>a.type===k).length,weights[k]);
+});
+test('primary school grades use only the four basic operations, including side paths',()=>{
+ for(const grade of [3,4]){
+  assert.deepEqual(E.typesFor(grade).sort(),['add','div','mul','sub']);
+  const c=cfg({grade,weights:mix({pow:80,mix:60,add:5,sub:5,mul:5,div:5}),divMode:'large',deadEndLength:'hard'});
+  const g=E.build(c,12);
+  for(const n of Object.values(g.nodes))if(n.task)assert(E.typesFor(grade).includes(n.task.type));
+  const s=E.create(c,12,0);
+  assert.deepEqual(E.percentages(s.config.weights),mix({mul:25,add:25,sub:25,div:25}));
+  for(let i=0;i<40;i++){
+   const id=E.node(s).id;
+   solve(s,false);
+   while(!E.node(s).wall)solve(s);
+   E.jump(s,id);solve(s);
+  }
+  for(const a of s.attempts)assert(E.typesFor(grade).includes(a.type));
+  const r=E.rnd(53);
+  for(let i=0;i<100;i++){
+   assert(Number(E.task('div',5,c,r).q.split(' : ')[1])<=10);
+   if(grade===3)assert(E.task('add',5,c,r).answer<=1000);
+  }
+  for(const k of ['pow','mix'])assert.throws(()=>E.task(k,1,c,r));
+ }
+ assert.deepEqual(E.typesFor(5),E.TYPES);
+});
+test('switching from grade 5 filters planned tasks and preserves completed ones',()=>{
+ for(const weights of [mix({pow:50,mix:50}),mix({pow:95,add:1,div:3})]){
+  const s=E.create(cfg({weights}),123,0);
+  solve(s);const previous=s.nodes.m0.task.q;
+  assert(E.changeRange(s,{grade:4},true));
+  assert.equal(s.nodes.m0.task.q,previous);
+  assert.equal(s.config.weights.pow,0);
+  assert.equal(s.config.weights.mix,0);
+  if(weights.add)assert.deepEqual(E.percentages(s.config.weights),mix({add:25,div:75}));
+  else assert.deepEqual(s.config.weights,E.PRESETS[4]);
+  for(let i=0;i<45;i++){
+   assert(E.typesFor(4).includes(E.node(s).task.type));
+   solve(s,true,10000+i*500);
   }
  }
 });

@@ -21,9 +21,33 @@ function deadEndRange(key=DEFAULT.deadEndLength){
  if(Number.isInteger(key)&&key>=1&&key<=5)return {min:key,max:key};
  throw Error('Bitte wählt eine Stufe für die Aufgaben bis zur Mauer.');
 }
+function typesFor(grade){
+ return grade===5?TYPES.slice():['mul','add','sub','div'];
+}
+function gradeWeights(grade,weights){
+ const allowed=typesFor(grade);
+ return Object.fromEntries(TYPES.map(k=>[k,allowed.includes(k)?weights[k]:0]));
+}
+const totalWeight=weights=>TYPES.reduce((sum,k)=>sum+weights[k],0);
+// Only round the display. Distribute spare tenths to the largest remainders.
+function percentages(weights){
+ const total=totalWeight(weights);
+ if(!total)return null;
+ const units=Object.fromEntries(TYPES.map(k=>[k,Math.floor(1000*weights[k]/total)]));
+ const remainder=k=>(1000*weights[k])%total;
+ const order=TYPES.slice().sort((a,b)=>remainder(b)-remainder(a));
+ const spare=1000-totalWeight(units);
+ for(let i=0;i<spare;i++)units[order[i]]++;
+ return Object.fromEntries(TYPES.map(k=>[k,units[k]/10]));
+}
+function compatibleWeights(grade,weights){
+ const filtered=gradeWeights(grade,weights);
+ return totalWeight(filtered)?filtered:{...PRESETS[grade]};
+}
 function validate(c){
  if(!c||![3,4,5].includes(c.grade)) throw Error('Bitte eine Klassenstufe wählen.');
- if(!c.weights||TYPES.some(k=>!Number.isInteger(c.weights[k])||c.weights[k]<0||c.weights[k]>100)||TYPES.reduce((s,k)=>s+c.weights[k],0)!==100)throw Error('Die Aufgabenanteile müssen zusammen genau 100 % ergeben.');
+ if(!c.weights||typesFor(c.grade).some(k=>!Number.isInteger(c.weights[k])||c.weights[k]<0||c.weights[k]>100))throw Error('Wählt Werte von 0 bis 100.');
+ if(!totalWeight(gradeWeights(c.grade,c.weights)))throw Error('Wählt mindestens eine Rechenart.');
  if(![2,3].includes(c.addDigits)||![2,3].includes(c.subDigits)||!['small','large','both'].includes(c.mulMode)||!['small','large','both'].includes(c.divMode))throw Error('Bitte gültige Zahlenbereiche wählen.');
  if(!Number.isInteger(c.jokers)||c.jokers<0||c.jokers>3||![1,2].includes(c.players)||!Number.isInteger(c.duration)||c.duration<5||c.duration>40)throw Error('Bitte gültige Spieleinstellungen wählen.');
  deadEndRange(c.deadEndLength);
@@ -32,17 +56,31 @@ function validate(c){
 function rnd(seed){let s=seed>>>0;return ()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};}
 function int(r,a,b){return a+Math.floor(r()*(b-a+1));}
 function shuffle(r,arr){for(let i=arr.length-1;i>0;i--){let j=int(r,0,i);[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;}
-// Weighted blocks preserve the requested mix over each 100 generated new tasks.
-// A smooth weighted scheduler also keeps short rounds approximately balanced.
-function schedule(weights,r){let counts=Object.fromEntries(TYPES.map(k=>[k,0])),n=0;let ties=shuffle(r,TYPES.slice());return ()=>{n++;let best=ties.filter(k=>weights[k]>0).sort((a,b)=>(n*weights[b]/100-counts[b])-(n*weights[a]/100-counts[a]))[0];counts[best]++;return best;};}
+// Keep the original ratios even when they do not add up to 100.
+function schedule(weights,r,offset=0){
+ const total=totalWeight(weights);
+ const counts=Object.fromEntries(TYPES.map(k=>[k,0]));
+ const active=shuffle(r,TYPES.slice()).filter(k=>weights[k]>0);
+ let n=0;
+ function next(){
+  n++;
+  const debt=k=>n*weights[k]-counts[k]*total;
+  const best=active.reduce((a,b)=>debt(b)>debt(a)?b:a);
+  counts[best]++;
+  return best;
+ }
+ for(let i=0;i<offset%total;i++)next();
+ return next;
+}
 function task(type,level,c,r){
+ if(!typesFor(c.grade).includes(type))throw Error('Diese Rechenart ist für die gewählte Klasse nicht verfügbar.');
  const l=Math.max(1,Math.min(5,level));let a,b,q,answer,hint,work=false,kind=type;
  const small=mode=>mode==='small'||(mode==='both'&&r()<(c.grade===3?.85:c.grade===4?.75:.75));
  switch(type){
- case 'add':{const max=10**c.addDigits-1,lim=Math.min(max,[0,39,99,199,499,999][l]);a=int(r,10,lim);b=int(r,5,Math.min(lim,max));q=`${a} + ${b}`;answer=a+b;hint='Zerlege die zweite Zahl in Hunderter, Zehner und Einer. Addiere sie nacheinander.';work=c.addDigits===3&&a>=100&&b>=100&&l>=4;break;}
+ case 'add':{const max=10**c.addDigits-1,lim=Math.min(max,[0,39,99,199,499,999][l]);a=int(r,10,c.grade===3?Math.min(lim,995):lim);b=int(r,5,c.grade===3?Math.min(lim,1000-a):lim);q=`${a} + ${b}`;answer=a+b;hint='Zerlege die zweite Zahl in Hunderter, Zehner und Einer. Addiere sie nacheinander.';work=c.addDigits===3&&a>=100&&b>=100&&l>=4;break;}
  case 'sub':{const max=10**c.subDigits-1,lim=Math.min(max,[0,39,69,99,399,999][l]);a=int(r,12,lim);b=int(r,3,a);q=`${a} − ${b}`;answer=a-b;hint='Zerlege die zweite Zahl in Stellenwerte. Ziehe zuerst die größeren Stellen ab.';work=a>=100&&b>=100&&l>=4;break;}
  case 'mul':{const useSmall=small(c.mulMode);if(useSmall){a=int(r,l>=3?6:2,l>=3?9:Math.min(9,l+5));b=int(r,2,10);kind='mul-small';hint='Du kannst eine bekannte Einmaleinsaufgabe benutzen und dann die passende Anzahl ergänzen.';}else{const lim=c.grade===3?39:c.grade===4?99:l>=4?399:99;a=int(r,11,lim);b=int(r,2,c.grade===3?9:c.grade===4?19:l>=3?29:12);kind='mul-large';hint='Zerlege einen Faktor in Zehner und Einer. Addiere die Teilprodukte.';work=true;}q=`${a} × ${b}`;answer=a*b;break;}
- case 'div':{const useSmall=small(c.divMode);if(useSmall){b=int(r,2,10);answer=int(r,2,10);kind='div-small';}else{b=int(r,2,c.grade===3?9:c.grade===4?15:Math.min(25,5+l*4));answer=int(r,11,Math.min(c.grade===3?39:99,Math.floor(999/b)));kind='div-large';work=true;}a=b*answer;q=`${a} : ${b}`;hint='Suche die fehlende Zahl in der passenden Malaufgabe: Teiler × gesuchte Zahl = Ausgangszahl.';break;}
+ case 'div':{const useSmall=small(c.divMode);if(useSmall){b=int(r,2,10);answer=int(r,2,10);kind='div-small';}else{b=int(r,2,c.grade===3?9:c.grade===4?10:Math.min(25,5+l*4));answer=int(r,11,Math.min(c.grade===3?39:99,Math.floor(999/b)));kind='div-large';work=true;}a=b*answer;q=`${a} : ${b}`;hint='Suche die fehlende Zahl in der passenden Malaufgabe: Teiler × gesuchte Zahl = Ausgangszahl.';break;}
  case 'pow':{const choices=l<=2?[[2,2],[3,2],[4,2],[2,3],[2,4]]:l===3?[[2,5],[3,3],[5,2],[6,2],[4,3]]:[[2,5],[3,4],[4,4],[5,3],[6,3],[7,3],[9,2]];[a,b]=choices[int(r,0,choices.length-1)];q=`${a}^${b}`;answer=a**b;hint='Die Hochzahl sagt, wie oft die Basis als Faktor vorkommt. Schreibe die Faktoren hintereinander.';work=b>=3&&l>=3;break;}
  case 'mix':{a=int(r,2,l<=2?4:6);b=int(r,2,l<=2?3:4);const x=int(r,2,l+5),y=int(r,2,l+4);if(l<=2){q=`(${x} + ${a}^${b}) × ${y}`;answer=(x+a**b)*y;}else{const z=int(r,2,Math.min(60,(x+a**b)*y));q=`(${x} + ${a}^${b}) × ${y} − ${z}`;answer=(x+a**b)*y-z;}hint='Rechne zuerst die Potenz in der Klammer, dann die Klammer und danach die übrigen Rechenarten.';work=true;break;}
  default:throw Error('Unbekannte Aufgabe');
@@ -52,8 +90,9 @@ function task(type,level,c,r){
 // Plan the next stretch from the round seed. Previously explored edges never move.
 function build(c,seed,start=0,defer=false){
  validate(c);
- const r=rnd(seed+start*8191),nodes={},length=20,mainNext=schedule(c.weights,r),branchNext=schedule(c.weights,r);
- for(let i=0;i<start%100;i++)mainNext();
+ const weights=gradeWeights(c.grade,c.weights);
+ const r=rnd(seed+start*8191),nodes={},length=20;
+ const mainNext=schedule(weights,rnd(seed),start),branchNext=schedule(weights,r);
  const {min,max}=deadEndRange(c.deadEndLength);
  let serial=start*32;
  function make(id,level,type,scene,yes,no){
@@ -84,9 +123,8 @@ function enterBranch(s,n,id){
   return;
  }
  const r=rnd(s.seed+s.visited.length*3571);
- const choose=schedule(s.config.weights,rnd(s.seed+991));
  const count=s.visited.filter(key=>key.startsWith('b')&&s.nodes[key].task).length;
- for(let i=0;i<count%100;i++)choose();
+ const choose=schedule(s.config.weights,rnd(s.seed+991),count);
  s.nodes[id]={id,task:{type:choose()},depth:depth-1,yes:id+'a',no:id+'b',correctDir:r()<.5?'links':'rechts'};
  if(depth===1)for(const child of [id+'a',id+'b']){
   s.nodes[child]={id:child,title:'Steinmauer',art:4,wall:true};
@@ -114,13 +152,20 @@ function prepareNext(s,n,next,now){
  if(!dest.task)return;
  const elapsed=Math.max(0,now-s.startedAt);
  const level=next.startsWith('m')?Math.min(5,1+Math.floor(5*elapsed/(s.config.duration*60000))):Math.max(1,n.task.level-1);
- dest.task=task(dest.task.type,level,s.config,rnd(s.seed+Math.imul(s.visited.length,7919)));
+ dest.task=task(availableType(s,dest),level,s.config,rnd(s.seed+Math.imul(s.visited.length,7919)));
  // Both paths share the same places so the scenery cannot reveal a mistake.
  const scenes=SCENES.concat(SIDE).filter(([title])=>title!==n.title.split(' · ')[0]);
  const scene=scenes[int(rnd(s.seed+s.visited.length*104729),0,scenes.length-1)];
  dest.title=scene[0];dest.art=scene[1];
  const count=s.visited.filter(id=>s.nodes[id].title.split(' · ')[0]===dest.title).length;
  if(count)dest.title+=' · '+(count+1);
+}
+// Unseen stations in older saves may still have the previous grade's mix.
+function availableType(s,n){
+ if(s.config.weights[n.task.type]>0&&typesFor(s.config.grade).includes(n.task.type))return n.task.type;
+ const main=n.id.startsWith('m');
+ const index=main?Number(n.id.slice(1)):s.visited.filter(id=>id.startsWith('b')).length;
+ return schedule(s.config.weights,rnd(s.seed+(main?0:991)),index)();
 }
 const rangeKeys=['addDigits','subDigits','mulMode','divMode','grade'];
 function canReplace(s){
@@ -132,14 +177,24 @@ function changeRange(s,settings,replaceCurrent=false){
  if(s.finalTaskId)throw Error('Die letzte Aufgabe bleibt erhalten.');
  const c={...s.config};
  for(const k of rangeKeys)if(settings[k]!==undefined)c[k]=settings[k];
+ c.weights=compatibleWeights(c.grade,c.weights);
  validate(c);
  const n=node(s);
  const replace=replaceCurrent&&canReplace(s);
+ const mixChanged=TYPES.some(k=>s.config.weights[k]!==c.weights[k]);
  s.config=c;
- if(replace)n.task=task(n.task.type,n.task.level,c,rnd(s.seed+Math.imul(s.visited.length,7919)));
+ if(mixChanged){
+  const next=schedule(c.weights,rnd(s.seed));
+  const visited=new Set(s.visited);
+  for(let i=0;i<s.length;i++){
+   const id='m'+i,type=next();
+   if(!visited.has(id)&&s.nodes[id]?.task)s.nodes[id].task=task(type,1,c,rnd(s.seed+i*7919));
+  }
+ }
+ if(replace)n.task=task(availableType(s,n),n.task.level,c,rnd(s.seed+Math.imul(s.visited.length,7919)));
  return !!replace;
 }
-function create(config,seed=Date.now(),now=Date.now()){let c=JSON.parse(JSON.stringify(config));validate(c);let b=build(c,seed,0,true);return {version:1,config:c,...b,path:['m0'],visited:['m0'],edges:[],assigned:{m0:0},attempts:[],helps:[],jokers:c.jokers,returns:0,returnSteps:0,walls:[],startedAt:now,endedAt:null,reason:null,lastDirection:null};}
+function create(config,seed=Date.now(),now=Date.now()){let c=JSON.parse(JSON.stringify(config));validate(c);c.weights=gradeWeights(c.grade,c.weights);let b=build(c,seed,0,true);return {version:1,config:c,...b,path:['m0'],visited:['m0'],edges:[],assigned:{m0:0},attempts:[],helps:[],jokers:c.jokers,returns:0,returnSteps:0,walls:[],startedAt:now,endedAt:null,reason:null,lastDirection:null};}
 function node(s){return s.nodes[s.path.at(-1)];}
 function assign(s,id){if(!s.nodes[id].task||id in s.assigned)return;let i=Object.keys(s.assigned).length;s.assigned[id]=s.config.players===2&&i%4===3?1:0;}
 function remaining(s,now=Date.now()){return Math.max(0,Math.ceil((s.config.duration*60000-( (s.endedAt??now)-s.startedAt))/1000));}
@@ -259,5 +314,5 @@ function help(s,mode='math',now=Date.now()){
  return result;
 }
 function stats(s){let first=new Map(),corrected=new Set();for(let a of s.attempts){if(!first.has(a.id))first.set(a.id,a);else if(!first.get(a.id).ok&&a.ok)corrected.add(a.id);}let per=[0,1].slice(0,s.config.players).map(p=>{let attempts=s.attempts.filter(a=>a.player===p),fst=[...first.values()].filter(a=>a.player===p);return {player:p,total:attempts.length,right:attempts.filter(a=>a.ok).length,first:fst.length,firstRight:fst.filter(a=>a.ok).length};});return {attempts:s.attempts.length,right:s.attempts.filter(a=>a.ok).length,first:first.size,firstRight:[...first.values()].filter(a=>a.ok).length,corrected:corrected.size,per,walls:s.walls.length,uniqueWalls:new Set(s.walls).size,returns:s.returns,returnSteps:s.returnSteps,jokers:s.config.jokers-s.jokers,takeovers:s.attempts.filter(a=>a.assigned!==a.player).length,seconds:Math.max(0,Math.floor(((s.endedAt??Date.now())-s.startedAt)/1000))};}
-const api={TYPES,LABEL,PRESETS,DEFAULT,DEAD_ENDS,deadEndRange,validate,rnd,task,build,create,node,remaining,finish,checkTime,answer,back,jump,journal,returnOptions,knownWall,exploredEnds,help,stats,exitWindow,changeRange,canReplace,openMistake,detour}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MazeEngine=api;
+const api={typesFor,gradeWeights,compatibleWeights,percentages,TYPES,LABEL,PRESETS,DEFAULT,DEAD_ENDS,deadEndRange,validate,rnd,task,build,create,node,remaining,finish,checkTime,answer,back,jump,journal,returnOptions,knownWall,exploredEnds,help,stats,exitWindow,changeRange,canReplace,openMistake,detour}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MazeEngine=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

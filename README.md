@@ -53,16 +53,25 @@ Eine Rechnung je Zeile. Möglich sind auch `*`, `:`, `/`, Klammern und Potenzen 
 
 ## Aufgabenassistent
 
-| Art | Konfiguration |
-| --- | --- |
-| Potenzen | 0–100 % |
-| Addition | 0–100 %, Operanden bis zwei oder drei Stellen |
-| Subtraktion | 0–100 %, Operanden bis zwei oder drei Stellen |
-| Multiplikation | 0–100 %, kleines/großes Einmaleins oder beides |
-| Division | 0–100 %, klein (Dividend bis 100)/groß (bis 999) oder beides |
-| Klammerrechnung | optional, 0–100 %, Potenz und Punkt-vor-Strich |
+Wählt für jede sichtbare Rechenart eine Zahl von 0 bis 100. Die Vorschau zeigt sofort den Anteil im Spiel. Ihr müsst die Werte nicht selbst auf 100 bringen.
 
-Die Anteile ergeben zusammen 100 %. Klassenstufen 3, 4 und 5 bieten anpassbare Voreinstellungen. Der gewichtete Generator nähert die Verteilung auf dem Hauptweg und den Seitenwegen an; kurze Runden und wiederholte Aufgaben können von den Sollwerten abweichen. 0 % schaltet einen Typ vollständig aus. Keine negativen Ergebnisse oder Zwischenergebnisse; Division ohne Rest.
+| Eure Eingabe | Verteilung im Spiel |
+| --- | --- |
+| 20 Addition, 30 Division | 40 % Addition, 60 % Division |
+| 80 Addition, 80 Division | je 50 % |
+| nur 10 Multiplikation | 100 % Multiplikation |
+
+Mit 0 schaltet ihr eine Rechenart aus. Mindestens eine muss eingeschaltet bleiben. Die Vorschau und der Bericht runden auf eine Nachkommastelle und ergeben zusammen 100 %. Der Aufgabengenerator verwendet das genaue Verhältnis. In kurzen Runden kann die Zahl der Aufgaben je Rechenart abweichen.
+
+| Klasse | Rechenarten | Zahlenbereiche |
+| --- | --- | --- |
+| 3 | Addition, Subtraktion, Multiplikation, Division | Ergebnisse bis 1.000, bei der Multiplikation mindestens ein einstelliger Faktor oder die 10, Teiler bis 10 |
+| 4 | Alle vier Grundrechenarten | Auch zweistellige Faktoren, Teiler bis 10 |
+| 5 | Alle vier Grundrechenarten, Potenzen und Klammeraufgaben mit Potenzen | Auch größere Faktoren und Teiler |
+
+Die Auswahl für die Grundschule orientiert sich am [bayerischen LehrplanPLUS für Mathematik 3/4](https://www.lehrplanplus.bayern.de/fachlehrplan/grundschule/3/mathematik). Die feinere Abstufung der Zahlenbereiche zwischen Klasse 3 und 4 ist eine Spieleinstellung. Für Plus und Minus könnt ihr jeweils zwei- oder dreistellige Zahlen wählen. Bei Mal und Geteilt gibt es kleine, große oder gemischte Aufgaben. Alle Aufgaben haben nichtnegative Ergebnisse und Divisionen gehen ohne Rest auf.
+
+Wenn ihr die Klasse während der Runde wechselt, werden die verbleibenden Rechenarten für neue Aufgaben anteilig neu verteilt. Fällt die ganze Auswahl weg, gilt die Voreinstellung der neuen Klasse. Bereits bearbeitete Aufgaben bleiben im Wegbuch erhalten.
 
 ## Architektur und Tests
 

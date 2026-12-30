@@ -183,26 +183,22 @@ test('legacy fixed detours last exactly 1–5 additional answers, including erro
   assert.equal(s.attempts.at(-1).helped,true);
  }
 });
-test('neutral review follows a correct response after an unresolved mistake by either player',()=>{
+test('the first open mistake stays available to the wall joker across player turns',()=>{
  const s=E.create(cfg({deadEndLength:3}),11,1000);
  solve(s);solve(s);solve(s);
- assert(!s.reviewEarlier);
  solve(s,false);
  assert.equal(s.attempts.at(-1).player,1);
- assert(!s.reviewEarlier);
  solve(s,true);
  assert.equal(s.attempts.at(-1).player,0);
- assert.equal(s.reviewEarlier,true);
  assert.equal(s.jokers,3);
  assert.equal(E.openMistake(s).id,'m3');
- solve(s,false);assert.equal(s.reviewEarlier,false);
- solve(s,true);assert.equal(s.reviewEarlier,true);
+ solve(s,false);
+ solve(s,true);
  assert(E.node(s).wall);
  assert.equal(E.help(s).id,'m3');
- E.jump(s,'m3');assert(!s.reviewEarlier);
+ E.jump(s,'m3');
  solve(s);solve(s);
  assert.equal(E.openMistake(s),null);
- assert(!s.reviewEarlier);
  assert.equal(E.node(s).id,'m5');
 });
 test('fast and slow rounds depend on the clock, never a fixed number of tasks',()=>{
@@ -260,8 +256,8 @@ test('incorrect work is recorded silently even if the numeric answer is right',(
  const hint=E.help(s);
  assert(hint.lines.includes('2 × 2 × 2 × 2 × 2 = ?'));
  E.answer(s,32,0,'2^5=10\n16*2=32',1000);
- assert.equal(s.attempts[0].ok,false);assert(!s.reviewEarlier);
- solve(s);assert(E.node(s).wall);assert(s.reviewEarlier);
+ assert.equal(s.attempts[0].ok,false);
+ solve(s);assert(E.node(s).wall);
  const h=E.help(s);assert(h.workError);assert.equal(h.work,'2^5=10\n16*2=32');
  E.jump(s,h.id);E.answer(s,32,0,'2×2×2×2×2=32',5000);
  assert.equal(E.stats(s).corrected,1);
@@ -477,4 +473,47 @@ test('detours count once, walls and retries do not consume a turn',()=>{
  E.back(s,2);solve(s);solve(s);
  assert.deepEqual(Object.values(s.assigned),[0,0,1,0]);
  assert.deepEqual(s.attempts.map(a=>a.assigned),[0,0,0,1]);
+});
+
+test('the review banner only appears at a wall, including on revisits and older saves',()=>{
+ const vm=require('node:vm');
+ const script=new vm.Script(require('node:fs').readFileSync(require.resolve('../app.js'),'utf8'));
+ function renderSaved(s){
+  const app={};
+  const document={addEventListener(){},getElementById(id){
+   return id==='app'?app:{addEventListener(){}};
+  }};
+  script.runInNewContext({
+   document,navigator:{},setInterval(){},
+   window:{MazeEngine:E,matchMedia:()=>({matches:false})},
+   localStorage:{getItem:k=>k==='mathLabyrinth.session.v1'?JSON.stringify(s):null}
+  });
+  return app.innerHTML;
+ }
+ const s=E.create(cfg({deadEndLength:3}),11);
+ const banner=/data-action="checkRoute"/;
+ solve(s,false);
+ Object.assign(E.node(s).task,{q:'15 − 15',answer:0,work:false});
+ solve(s);
+ Object.assign(E.node(s).task,{q:'6 × 6',answer:36,work:false});
+ assert.doesNotMatch(renderSaved(s),banner);
+ solve(s);
+ E.back(s,2);
+ solve(s);
+ const replay=renderSaved({...s,reviewEarlier:true});
+ assert.match(replay,/6 × 6/);
+ assert.match(replay,/Bisherige Antwort: 36/);
+ assert.doesNotMatch(replay,banner);
+ solve(s);
+ assert.doesNotMatch(renderSaved(s),banner);
+ solve(s,false);
+ assert(E.node(s).wall);
+ assert.match(renderSaved(s),banner);
+ E.back(s);
+ assert.doesNotMatch(renderSaved(s),banner);
+ solve(s);
+ assert.match(renderSaved(s),banner);
+ E.jump(s,'m0');
+ assert.doesNotMatch(renderSaved(s),banner);
+ assert.equal(s.jokers,3);
 });

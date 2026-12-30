@@ -88,12 +88,14 @@ for(const type of [chromium,webkit])test(type.name()+': guide, ranges, editable 
   await page.locator('button[type=submit]').click();
   assert.equal(await button('checkRoute').count(),0);
   while(await task()){
-  const next=await task();
-  if(next.work)await page.locator('#work').fill(next.q);
-  await page.locator('#result').fill(String(next.answer));
-  await page.locator('button[type=submit]').click();
-  assert(await button('checkRoute').isVisible());
+   assert.equal(await button('checkRoute').count(),0);
+   const next=await task();
+   if(next.work)await page.locator('#work').fill(next.q);
+   await page.locator('#result').fill(String(next.answer));
+   await page.locator('button[type=submit]').click();
   }
+  assert(await page.getByRole('heading',{name:'Sackgasse'}).isVisible());
+  assert(await button('checkRoute').isVisible());
   await button('checkRoute').click();
   assert(!/falsch|richtig/i.test(await page.locator('#modalContent').innerText()));
   await page.locator('#closeModal').click();
@@ -101,6 +103,7 @@ for(const type of [chromium,webkit])test(type.name()+': guide, ranges, editable 
   await button('useHelp').click();
   assert.match(await page.locator('#modalContent').innerText(),/5 × 5 = 20/);
   await button('jump').click();
+  assert.equal(await button('checkRoute').count(),0);
   assert.equal((await task()).q,first.q);
   await button('home').click();await button('close').click();
   assert.equal((await task()).q,first.q);

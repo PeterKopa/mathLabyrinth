@@ -251,7 +251,7 @@ function answer(s,value,player,work='',now=Date.now()){
   s.attempts.push(attempt);
   return finish(s,'time',now);
  }
- const reviewEarlier=ok&&!!openMistake(s);
+ const hasOpenMistake=ok&&!!openMistake(s);
  let next=ok?n.yes:n.no;
  // Keep previously explored forks from older saves exactly as travelled.
  if(!n.wrongDir){
@@ -260,17 +260,16 @@ function answer(s,value,player,work='',now=Date.now()){
  }
  const dir=ok?n.correctDir:n.wrongDir;
  // Older local saves have a fixed exit. Extend that route until the clock allows a win.
- if(ok&&next==='exit'&&(reviewEarlier||deadline(s)-now>exitWindow(s)))n.yes=next='m'+s.length;
- if(ok&&!reviewEarlier&&n.id.startsWith('m')&&!s.visited.includes(next)&&deadline(s)-now<=exitWindow(s)){
+ if(ok&&next==='exit'&&(hasOpenMistake||deadline(s)-now>exitWindow(s)))n.yes=next='m'+s.length;
+ if(ok&&!hasOpenMistake&&n.id.startsWith('m')&&!s.visited.includes(next)&&deadline(s)-now<=exitWindow(s)){
    next='exit';n.yes=next;
   }
  prepareNext(s,n,next,now);
  s.attempts.push(attempt);
- s.reviewEarlier=reviewEarlier;
  s.path.push(next);if(!s.visited.includes(next))s.visited.push(next);if(!s.edges.some(e=>e.from===n.id&&e.to===next))s.edges.push({from:n.id,to:next,dir});assign(s,next);s.lastDirection=dir;
  if(node(s).wall)s.walls.push(next);if(node(s).exit)finish(s,'exit',now);return s;
 }
-function back(s,steps=1){if(s.endedAt!==null||s.finalTaskId)return s;let n=Math.min(Math.max(0,Math.trunc(steps)),s.path.length-1);if(n){s.path.splice(-n);s.reviewEarlier=false;s.returns++;s.returnSteps+=n;s.lastDirection=null;}return s;}
+function back(s,steps=1){if(s.endedAt!==null||s.finalTaskId)return s;let n=Math.min(Math.max(0,Math.trunc(steps)),s.path.length-1);if(n){s.path.splice(-n);s.returns++;s.returnSteps+=n;s.lastDirection=null;}return s;}
 function jump(s,id){let i=s.path.lastIndexOf(id);if(i<0)throw Error('Dieser Ort liegt nicht auf eurem aktuellen Weg.');return back(s,s.path.length-1-i);}
 // These helpers use only the travelled path and the player's own journal.
 // Never use the correct answer or unvisited exits to suggest where to return.

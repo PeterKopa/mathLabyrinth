@@ -111,7 +111,7 @@ function guide(){
   <div class="help-box">${grade===3?'Beispiel für 38 + 25<br>38 + 20 = 58<br>58 + 5 = 63':'Beispiel für 24 × 13<br>24 × 10 = 240<br>24 × 3 = 72<br>240 + 72 = 312'}</div>
   <p>Schreibt bei schweren Aufgaben eine Rechnung pro Zeile. Die letzte muss zum Ergebnis passen. Ihr könnt auch ${grade===5?'* für Mal, : für Geteilt und ^ für Hoch':'* für Mal und : für Geteilt'} tippen. Mit A− und A+ ändert ihr Schrift und Feldgröße.</p>
   <h3>3 · Findet den Weg zurück</h3>
-  <p>Wie viele Aufgaben nach einem falschen Abzweig bis zur Mauer kommen, hängt von eurer gewählten Stufe ab. Manchmal erinnert euch das Spiel ans Nachprüfen. Tippt im Wegbuch auf einen Ort auf der Karte, um die Rechnung zu sehen. Auch mehrere Schritte zurück sind kostenlos.</p>
+  <p>Wie viele Aufgaben nach einem falschen Abzweig bis zur Mauer kommen, hängt von eurer gewählten Stufe ab. Erst an der Mauer erinnert euch das Spiel ans Nachprüfen. Tippt im Wegbuch auf einen Ort auf der Karte, um die Rechnung zu sehen. Auch mehrere Schritte zurück sind kostenlos.</p>
   <p>💎 Ein gemeinsamer Joker zeigt euch beim Rechnen die Schritte. An einer Mauer zeigt er, wo ihr falsch abgebogen seid.</p>
   <h3>4 · Öffnet den Ausgang</h3>
   <p>Die Uhr läuft auch im Wegbuch und in Menüs weiter. Kurz vor Schluss öffnet eine richtige neue Aufgabe auf dem Hauptweg den Ausgang. Bei 0:00 dürft ihr die aktuelle Aufgabe in Ruhe fertig rechnen. Die Antwort zählt noch. Danach seht ihr die Auswertung.</p>
@@ -213,7 +213,7 @@ function game(){
    <div class="game-body">
     ${n.wall?'<h2>Sackgasse</h2>':''}
     <p class="narration" id="narration" role="status">${esc(narration)}</p>
-    ${state.reviewEarlier?'<button class="review" data-action="checkRoute">Prüft gemeinsam eure früheren Rechnungen. <strong>Wegbuch öffnen ↗</strong></button>':''}
+    ${n.wall?'<button class="review" data-action="checkRoute">Prüft gemeinsam eure früheren Rechnungen. <strong>Wegbuch öffnen ↗</strong></button>':''}
     ${n.wall?'':closed?review:currentTask()}
     ${returnButtons(n.wall||closed)}
     <div class="toolbar nav-tools ${n.wall?'wall-buttons':''}">

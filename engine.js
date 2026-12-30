@@ -108,10 +108,11 @@ function prepareNext(s,n,next,now){
 const rangeKeys=['addDigits','subDigits','mulMode','divMode','grade'];
 function canReplace(s){
  const n=node(s);
- return !!n.task&&!s.attempts.some(a=>a.id===n.id)&&!s.helps.some(h=>h.id===n.id||h.target===n.id);
+ return !s.finalTaskId&&!!n.task&&!s.attempts.some(a=>a.id===n.id)&&!s.helps.some(h=>h.id===n.id||h.target===n.id);
 }
 function changeRange(s,settings,replaceCurrent=false){
  if(s.endedAt!==null)throw Error('Diese Runde ist beendet.');
+ if(s.finalTaskId)throw Error('Die letzte Aufgabe bleibt erhalten.');
  const c={...s.config};
  for(const k of rangeKeys)if(settings[k]!==undefined)c[k]=settings[k];
  validate(c);
@@ -125,8 +126,22 @@ function create(config,seed=Date.now(),now=Date.now()){let c=JSON.parse(JSON.str
 function node(s){return s.nodes[s.path.at(-1)];}
 function assign(s,id){if(!s.nodes[id].task||id in s.assigned)return;let i=Object.keys(s.assigned).length;s.assigned[id]=s.config.players===2&&i%4===3?1:0;}
 function remaining(s,now=Date.now()){return Math.max(0,Math.ceil((s.config.duration*60000-( (s.endedAt??now)-s.startedAt))/1000));}
-function finish(s,reason,now=Date.now()){if(s.endedAt===null){s.endedAt=Math.min(now,deadline(s));s.reason=now>=deadline(s)?'time':reason;}return s;}
-function checkTime(s,now=Date.now()){if(s.endedAt===null&&remaining(s,now)===0)finish(s,'time',now);return s;}
+function finish(s,reason,now=Date.now()){
+ if(s.endedAt===null){
+  // Count the time actually spent finishing a task. A delayed clock tick
+  // at a wall, on the other hand, should not add idle time to the report.
+  s.endedAt=s.finalTaskId?now:Math.min(now,deadline(s));
+  s.reason=now>=deadline(s)||s.finalTaskId?'time':reason;
+ }
+ return s;
+}
+function checkTime(s,now=Date.now()){
+ if(s.endedAt!==null||s.finalTaskId||now<deadline(s))return s;
+ const n=node(s);
+ if(n.task&&!exploredEnds(s).has(n.id))s.finalTaskId=n.id;
+ else finish(s,'time',now);
+ return s;
+}
 function answer(s,value,player,work='',now=Date.now()){
  checkTime(s,now);let n=node(s);if(s.endedAt!==null||!n.task||exploredEnds(s).has(n.id))throw Error('An diesem Ort gibt es keine offene Aufgabe.');
  if(!/^\d+$/.test(String(value).trim())||!Number.isSafeInteger(Number(value)))throw Error('Bitte eine ganze Zahl eingeben.');
@@ -134,6 +149,12 @@ function answer(s,value,player,work='',now=Date.now()){
  let assigned=s.assigned[n.id];if(player!==assigned&&!(s.config.players===2&&assigned===1&&player===0))throw Error('Ungültiger Spieler.');
  const result=Number(value),workCheck=MathSteps.checkWork(n.task,work,result);
  const ok=result===n.task.answer&&workCheck?.valid!==false;
+ const attempt={id:n.id,title:n.title,task:n.task.q,type:n.task.type,kind:n.task.kind,expected:n.task.answer,value:result,ok,workCheck,assigned,player,work:String(work).trim(),at:now,helped:s.helps.some(h=>h.id===n.id||h.target===n.id)};
+ // The last submission is graded normally, without opening another location.
+ if(s.finalTaskId){
+  s.attempts.push(attempt);
+  return finish(s,'time',now);
+ }
  const reviewEarlier=ok&&!!openMistake(s);
  let next=ok?n.yes:n.no;
  const dir=ok?n.correctDir:(n.correctDir==='links'?'rechts':'links');
@@ -143,12 +164,12 @@ function answer(s,value,player,work='',now=Date.now()){
    next='exit';n.yes=next;
   }
  prepareNext(s,n,next,now);
- s.attempts.push({id:n.id,title:n.title,task:n.task.q,type:n.task.type,kind:n.task.kind,expected:n.task.answer,value:result,ok,workCheck,assigned,player,work:String(work).trim(),at:now,helped:s.helps.some(h=>h.id===n.id||h.target===n.id)});
+ s.attempts.push(attempt);
  s.reviewEarlier=reviewEarlier;
  s.path.push(next);if(!s.visited.includes(next))s.visited.push(next);if(!s.edges.some(e=>e.from===n.id&&e.to===next))s.edges.push({from:n.id,to:next,dir});assign(s,next);s.lastDirection=dir;
  if(node(s).wall)s.walls.push(next);if(node(s).exit)finish(s,'exit',now);return s;
 }
-function back(s,steps=1){if(s.endedAt!==null)return s;let n=Math.min(Math.max(0,Math.trunc(steps)),s.path.length-1);if(n){s.path.splice(-n);s.reviewEarlier=false;s.returns++;s.returnSteps+=n;s.lastDirection=null;}return s;}
+function back(s,steps=1){if(s.endedAt!==null||s.finalTaskId)return s;let n=Math.min(Math.max(0,Math.trunc(steps)),s.path.length-1);if(n){s.path.splice(-n);s.reviewEarlier=false;s.returns++;s.returnSteps+=n;s.lastDirection=null;}return s;}
 function jump(s,id){let i=s.path.lastIndexOf(id);if(i<0)throw Error('Dieser Ort liegt nicht auf eurem aktuellen Weg.');return back(s,s.path.length-1-i);}
 // These helpers use only the travelled path and the player's own journal.
 // Never use the correct answer or unvisited exits to suggest where to return.

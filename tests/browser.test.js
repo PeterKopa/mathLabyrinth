@@ -98,3 +98,36 @@ for(const type of [chromium,webkit])test(type.name()+': guide, ranges, editable 
   assert(await button('guide').isVisible());
  }finally{await browser?.close();server.close();}
 });
+
+for(const type of [chromium,webkit])test(type.name()+': preserve work, answer and focus at zero',async()=>{
+ const server=await startServer();
+ let browser;
+ try{
+  browser=await type.launch({headless:true});
+  const page=await browser.newPage();
+  await page.clock.install();
+  await page.goto('http://127.0.0.1:'+server.address().port+'/');
+  await page.evaluate(()=>{
+   const E=window.MazeEngine;
+   const s=E.create({...E.DEFAULT,duration:5,mulMode:'large'},11);
+   Object.assign(s.nodes.m0.task,{q:'24 × 13',answer:312,work:true,type:'mul'});
+   localStorage.setItem('mathLabyrinth.session.v1',JSON.stringify(s));
+  });
+  await page.reload();
+  await page.locator('#result').fill('312');
+  await page.locator('#work').fill('24*10=240');
+  await page.clock.fastForward(302000);
+  assert.equal(await page.locator('#headerTimer').innerText(),'0:00');
+  assert.equal(await page.locator('#work').inputValue(),'24*10=240');
+  assert.equal(await page.locator('#result').inputValue(),'312');
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'work');
+  assert(await page.locator('[data-action=range]').isDisabled());
+  await page.locator('#work').fill('24*10=240\n24*3=72\n240+72=312');
+  await page.getByRole('button',{name:'Abgeben'}).click();
+  assert(await page.getByText('Die Zeit ist um').isVisible());
+  assert.equal(await page.locator('#answerForm').count(),0);
+  const state=await page.evaluate(()=>JSON.parse(localStorage.getItem('mathLabyrinth.session.v1')));
+  assert.equal(state.attempts.length,1);
+  assert(state.attempts[0].ok);
+ }finally{await browser?.close();server.close();}
+});

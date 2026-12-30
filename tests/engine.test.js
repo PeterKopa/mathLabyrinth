@@ -9,7 +9,60 @@ test('takeover does not change original assignment and retries keep it',()=>{let
 test('zero weights never occur; subtraction nonnegative, division exact, modes and digit limits observed',()=>{for(let g of [3,4,5])for(let t of E.TYPES)for(let mode of ['small','large','both']){let c=cfg({grade:g,mulMode:mode,divMode:mode,addDigits:2,subDigits:2,weights:Object.fromEntries(E.TYPES.map(k=>[k,k===t?100:0]))});let m=E.build(c,17);for(let n of Object.values(m.nodes)){if(!n.task)continue;let q=n.task;assert.equal(q.type,t);assert(Number.isSafeInteger(q.answer)&&q.answer>=0);if(t==='sub'||t==='add')assert(q.q.split(/\D+/).filter(Boolean).every(v=>Number(v)<100));if(t==='div'){let [a,b]=q.q.split(' : ').map(Number);assert.equal(a/b,q.answer);assert.equal(a%b,0);if(mode==='small')assert(a<=100&&b<=10);}if(t==='mul'&&mode==='small')assert(q.q.split(' × ').map(Number).every(x=>x<=10));}}});
 test('requested weight mix approximated on direct route, zero means zero, deterministic seed',()=>{let c=cfg({duration:40}),a=E.build(c,42),b=E.build(c,42);assert.deepEqual(a,b);for(let k of E.TYPES){let count=Object.values(a.nodes).filter(n=>n.id.startsWith('m')&&n.task?.type===k).length;assert(Math.abs(count-a.length*c.weights[k]/100)<=1.1);}});
 test('shared joker cannot be restored by backtracking; zero disable',()=>{let s=E.create(cfg({jokers:2}),8,1000);E.help(s);solve(s);E.help(s,'orientation');E.back(s);assert.equal(s.jokers,0);assert.throws(()=>E.help(s));});
-test('time limit stops without fabricated exit',()=>{let s=E.create(cfg({duration:5}),2,1000);assert.equal(E.remaining(s,1000),300);E.checkTime(s,301000);assert.equal(s.reason,'time');assert(!E.node(s).exit);assert.throws(()=>solve(s));});
+test('at zero the current task stays open until one valid submission',()=>{
+ let s=E.create(cfg({duration:5}),2,1000);
+ assert.equal(E.remaining(s,1000),300);
+ E.checkTime(s,300999);assert(!s.finalTaskId);
+ E.checkTime(s,301000);
+ assert.equal(s.reason,null);assert.equal(s.finalTaskId,'m0');
+ assert.equal(E.remaining(s,301001),0);
+ assert.throws(()=>E.answer(s,'',0,'',302000));
+ assert.equal(s.endedAt,null);assert.equal(s.attempts.length,0);
+ s=JSON.parse(JSON.stringify(s));
+ E.checkTime(s,310000);assert.equal(s.finalTaskId,'m0');
+ E.help(s,'math',311000);
+ solve(s,true,327000);
+ assert.equal(s.reason,'time');
+ assert.equal(E.stats(s).seconds,326);
+ assert.equal(E.stats(s).right,1);
+ assert.equal(E.node(s).id,'m0');
+ assert.equal(s.attempts[0].helped,true);
+ assert.throws(()=>solve(s,true,328000));
+ assert.equal(s.attempts.length,1);
+});
+test('a late answer is accepted even before the next timer tick, without starting a new task',()=>{
+ const s=E.create(cfg({duration:5}),42,0);
+ solve(s,false,300050);
+ assert.equal(s.reason,'time');
+ assert.equal(E.stats(s).right,0);
+ assert.equal(E.stats(s).attempts,1);
+ assert.deepEqual(s.path,['m0']);
+ assert.equal(s.edges.length,0);
+});
+test('timeout at a wall or an exhausted fork ends immediately even after a delayed tick',()=>{
+ const s=screenshotRound();
+ const expiry=s.startedAt+s.config.duration*60000;
+ const wall=JSON.parse(JSON.stringify(s));
+ E.checkTime(wall,expiry+5000);
+ assert.equal(wall.reason,'time');assert.equal(wall.endedAt,expiry);
+ E.back(s);solve(s,true,2000);E.back(s);
+ assert(E.exploredEnds(s).has(E.node(s).id));
+ E.checkTime(s,expiry);
+ assert.equal(s.reason,'time');assert.equal(s.endedAt,expiry);
+});
+test('the last task cannot be swapped out and work can still be corrected before submission',()=>{
+ const s=E.create(cfg({duration:5,mulMode:'large',weights:{mul:100,add:0,sub:0,pow:0,div:0,mix:0}}),42,0);
+ solve(s,true,5000);
+ E.checkTime(s,300000);
+ E.back(s);E.jump(s,'m0');
+ assert.equal(E.node(s).id,'m1');
+ assert(!E.canReplace(s));assert.throws(()=>E.changeRange(s,{mulMode:'small'},true));
+ const t=E.node(s).task;
+ assert.throws(()=>E.answer(s,t.answer,0,'1 +',303000));
+ assert.equal(s.reason,null);
+ E.answer(s,t.answer,0,t.q+' = '+t.answer,304000);
+ assert.equal(s.reason,'time');assert.equal(E.stats(s).right,2);
+});
 test('requires a work entry for complicated tasks and rejects malformed answer without moving',()=>{let c=cfg({weights:{mul:100,add:0,sub:0,pow:0,div:0,mix:0},mulMode:'large'}),s=E.create(c,12,1000);assert.throws(()=>E.answer(s,'1e2',0,'work',1001));assert.throws(()=>E.answer(s,10,0,'',1001));assert.equal(s.path.length,1);assert.equal(s.attempts.length,0);});
 
 function screenshotRound(){
@@ -145,13 +198,11 @@ test('no win on a detour, a replay or an answer after the deadline',()=>{
  solve(s,true,295000);assert.equal(E.node(s).id,'m1');
  solve(s,false,297000);solve(s,true,299000);
  assert.equal(s.reason,null);
- assert.throws(()=>solve(s,true,300000));
- assert.equal(s.reason,'time');assert.equal(E.stats(s).attempts,4);
- assert.equal(E.stats(s).seconds,300);
- const delayed=E.create(cfg({duration:5}),42,0);
- E.checkTime(delayed,902500);
- assert.equal(E.stats(delayed).seconds,300);
- assert.equal(delayed.reason,'time');
+ const path=s.path.slice();
+ solve(s,true,300000);
+ assert.equal(s.reason,'time');assert.equal(E.stats(s).attempts,5);
+ assert.equal(E.stats(s).seconds,300);assert.deepEqual(s.path,path);
+ assert(!E.node(s).exit);
 });
 test('range changes apply to unseen tasks, with optional replacement and immutable retries',()=>{
  const weights={mul:100,add:0,sub:0,pow:0,div:0,mix:0};

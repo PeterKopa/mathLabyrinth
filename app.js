@@ -18,7 +18,7 @@ const person=(p,c=state?.config??config)=>`${c.avatars[p]} Spieler ${p+1}`;
 const jewels=()=>Array.from({length:state.config.jokers},(_,i)=>i<state.jokers?'💎':'◇').join(' ')||'0';
 const persist=()=>save(STORAGE,state);
 function scene(n,c,cls=''){return `<div class="scene s${n.art} ${cls}" role="img" aria-label="${esc(n.title)}"><div class="scene-title">${esc(n.title)}</div><div class="scene-heroes" aria-label="Spielfiguren">${c.avatars.slice(0,c.players).map(a=>`<span>${esc(a)}</span>`).join('')}</div></div>`;}
-function showDialog(title,html){modalTitle.textContent=title;modalContent.innerHTML=html;modal.scrollTop=0;if(!modal.open)modal.showModal();}
+function showDialog(title,html){modalTitle.textContent=title;modalContent.innerHTML=html;modal.scrollTop=0;if(state?.finalTaskId)lockNavigation();if(!modal.open)modal.showModal();}
 function closeDialog(){if(modal.open)modal.close();}
 document.getElementById('closeModal').addEventListener('click',closeDialog);
 function error(msg,id='error'){const d=document.getElementById(id);if(d)d.textContent=msg;}
@@ -50,7 +50,7 @@ function guide(){
   <p>Nach einem Fehler kommen noch weitere Rechnungen, dann eine Mauer. Manchmal erinnert euch das Spiel ans Nachprüfen. Öffnet dann das Wegbuch und schaut euch die früheren Rechnungen an. Auch mehrere Schritte zurück sind kostenlos.</p>
   <p>💎 Ein gemeinsamer Joker zeigt euch beim Rechnen die Schritte. An einer Mauer zeigt er, wo ihr falsch abgebogen seid.</p>
   <h3>4 · Öffnet den Ausgang</h3>
-  <p>Die Uhr läuft auch im Wegbuch und in Menüs weiter. Kurz vor Schluss öffnet eine richtige neue Aufgabe auf dem Hauptweg den Ausgang. Bei 0:00 seht ihr euren Spielstand.</p>
+  <p>Die Uhr läuft auch im Wegbuch und in Menüs weiter. Kurz vor Schluss öffnet eine richtige neue Aufgabe auf dem Hauptweg den Ausgang. Bei 0:00 dürft ihr die aktuelle Aufgabe in Ruhe fertig rechnen. Die Antwort zählt noch. Danach seht ihr die Auswertung.</p>
   <button class="primary" data-action="close">Verstanden</button></div>`);
 }
 const ranges={
@@ -133,7 +133,7 @@ function game(){
    ${scene(n,state.config)}
    <div class="game-body">
     ${n.wall?'<h2>Sackgasse</h2>':''}
-    <p class="narration" role="status">${esc(narration)}</p>
+    <p class="narration" id="narration" role="status">${esc(narration)}</p>
     ${state.reviewEarlier?'<button class="review" data-action="checkRoute">Prüft gemeinsam eure früheren Rechnungen. <strong>Wegbuch öffnen ↗</strong></button>':''}
     ${n.wall?'':closed?review:currentTask()}
     ${returnButtons(n.wall||closed)}
@@ -145,7 +145,7 @@ function game(){
     </div>
    </div>
   </div>`;
- tick(false);
+ tick();
  const result=document.getElementById('result');
  if(result&&window.matchMedia('(pointer:fine)').matches&&!n.task.work)result.focus({preventScroll:true});
 }
@@ -219,21 +219,43 @@ function end(){let st=E.stats(state),win=state.reason==='exit';header.textConten
 function render(){if(mode==='setup')wizard();else if(mode==='play')game();else end();}
 function start(){try{E.validate(config);save(CFG,config);let seed=new Uint32Array(1);if(window.crypto?.getRandomValues)crypto.getRandomValues(seed);else seed[0]=Date.now()>>>0;state=E.create(config,seed[0]);mode='play';takeover=false;persist();render();}catch(e){showDialog('Einstellungen',`<p>${esc(e.message)}</p>`);}}
 function finish(reason){E.finish(state,reason);persist();closeDialog();mode='end';render();}
-function tick(refresh=true){if(mode!=='play'||!state)return;let left=E.remaining(state);if(left===0&&refresh){E.checkTime(state);persist();closeDialog();mode='end';render();return;}let t=document.getElementById('headerTimer');if(t)t.textContent=fmt(left);}
+function lockNavigation(){
+ document.querySelectorAll('[data-action=back],[data-action=jump],[data-action=range],[data-action=applyRange],#replaceTask')
+  .forEach(b=>b.disabled=true);
+}
+function tick(){
+ if(mode!=='play'||!state)return;
+ const left=E.remaining(state);
+ const timer=document.getElementById('headerTimer');
+ if(timer)timer.textContent=fmt(left);
+ if(left>0&&!state.finalTaskId)return;
+ const notice=document.getElementById('narration');
+ if(notice?.dataset.final)return;
+ E.checkTime(state);
+ persist();
+ if(state.endedAt!==null){
+  closeDialog();mode='end';render();return;
+ }
+ // Keep the existing form, cursor, work and answer intact at 0:00.
+ notice.dataset.final='true';
+ notice.textContent='Letzte Aufgabe! Rechnet in Ruhe fertig. Eure Antwort zählt noch.';
+ document.querySelector('#answerForm button[type=submit]').textContent='Abgeben';
+ lockNavigation();
+}
 function submit(e){if(mode!=='play'||e.target.id!=='answerForm')return;e.preventDefault();let n=E.node(state),p=takeover&&state.assigned[n.id]===1?0:state.assigned[n.id];try{E.answer(state,document.getElementById('result').value,p,document.getElementById('work')?.value??'');persist();takeover=false;if(state.endedAt!==null)mode='end';render();}catch(err){if(state.endedAt!==null){persist();mode='end';render();}else error(err.message,'answerError');}}
 async function copyReport(){let report=reportText();try{await navigator.clipboard.writeText(report);error('Bericht kopiert.','copyNotice');}catch{let t=document.createElement('textarea');t.value=report;t.setAttribute('aria-label','Spielbericht');showDialog('Bericht kopieren','<p class="muted">Markierter Text: ⌘C oder Strg+C.</p>');modalContent.append(t);t.style.width='100%';t.style.height='300px';t.focus();t.select();}}
 function downloadReport(){let blob=new Blob([reportText()],{type:'text/markdown;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='mathLabyrinth-Bericht.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 document.addEventListener('submit',submit);
 document.addEventListener('input',e=>{let k=e.target.dataset.weight;if(!k)return;let val=e.target.value;if(val==='')return;let v=Math.min(100,Math.max(0,Math.round(Number(val)||0)));config.weights[k]=v;document.getElementById(`weight-${k}`).value=v;document.getElementById(`num-${k}`).value=v;updateTotal();});
 document.addEventListener('change',e=>{let k=e.target.dataset.config;if(!k)return;config[k]=['addDigits','subDigits','jokers','players','duration','deadEndLength'].includes(k)?Number(e.target.value):e.target.value;if(k==='players'){document.getElementById('avatarChoices').innerHTML=avatarChoices();document.getElementById('distribution').textContent=config.players===2?'Spieler 1: 75 % / Spieler 2: 25 %':'Spieler 1: 100 %';}});
-document.addEventListener('click',e=>{let b=e.target.closest('button[data-action]');if(!b||b.disabled)return;if(mode==='play'&&!E.remaining(state)){tick();return;}let a=b.dataset.action,v=b.dataset.value;switch(a){case 'grade':setGrade(Number(v));break;case 'next':if(step===1&&sum()!==100)return;step++;render();break;case 'prev':step--;render();break;case 'avatar':config.avatars[Number(b.dataset.player)]=v;document.getElementById('avatarChoices').innerHTML=avatarChoices();break;case 'start':start();break;case 'back':E.back(state,Number(v));persist();takeover=false;closeDialog();render();break;case 'jump':try{E.jump(state,b.dataset.id);persist();takeover=false;closeDialog();render();}catch(err){showDialog('Hinweis',`<p>${esc(err.message)}</p>`);}break;case 'checkRoute':case 'history':history();break;case 'guide':guide();break;
+document.addEventListener('click',e=>{let b=e.target.closest('button[data-action]');if(!b||b.disabled)return;if(mode==='play'&&!E.remaining(state)){tick();if(mode!=='play'||b.disabled)return;}let a=b.dataset.action,v=b.dataset.value;switch(a){case 'grade':setGrade(Number(v));break;case 'next':if(step===1&&sum()!==100)return;step++;render();break;case 'prev':step--;render();break;case 'avatar':config.avatars[Number(b.dataset.player)]=v;document.getElementById('avatarChoices').innerHTML=avatarChoices();break;case 'start':start();break;case 'back':E.back(state,Number(v));persist();takeover=false;closeDialog();render();break;case 'jump':try{E.jump(state,b.dataset.id);persist();takeover=false;closeDialog();render();}catch(err){showDialog('Hinweis',`<p>${esc(err.message)}</p>`);}break;case 'checkRoute':case 'history':history();break;case 'guide':guide();break;
  case 'range':rangeMenu();break;
  case 'applyRange':applyRange();break;
  case 'size':resizeWork(Number(v));break;
  case 'home':confirmHome();break;
  case 'leave':home();break;
  case 'help':helpMenu();break;case 'useHelp':useHelp();break;case 'close':closeDialog();break;case 'takeover':switchPlayer();break;case 'confirmEnd':showDialog('Runde abbrechen?',`<div class="stack"><p>Euer Spielstand wird ausgewertet.</p><button class="primary" data-action="finish">Ja, beenden</button><button class="outline" data-action="close">Weiterspielen</button></div>`);break;case 'finish':finish('manual');break;case 'copy':copyReport();break;case 'download':downloadReport();break;case 'new':home();break;}});
-if(state&&mode==='play'){E.checkTime(state);if(state.endedAt!==null){mode='end';persist();}}render();setInterval(()=>tick(),500);
+render();setInterval(tick,500);
 // HTTP(S) hosts may cache the app; opening index.html locally needs no service worker.
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
 })();

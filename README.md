@@ -26,7 +26,7 @@ Alternativ statisch hosten, z. B. lokal mit `python3 -m http.server 8000` im Rep
 
 Die Uhr läuft ab dem Betreten des Labyrinths **5 bis 40 Minuten**, auch im Wegbuch und in Menüs. Die Strecke wächst bei Bedarf. Der Hauptweg wird im Lauf der Zeit schwerer, auf Nebenwegen werden die Aufgaben leichter.
 
-Kurz vor Schluss öffnet die nächste richtige Antwort auf dem Hauptweg den Ausgang, wenn sie einen neuen Weg freilegt. Das Zeitfenster beträgt 125 % der typischen Dauer der letzten Aufgaben, mindestens 12 Sekunden, höchstens 90 Sekunden und höchstens 10 % der Spielzeit. Bei 0:00 endet die Runde mit der tatsächlichen Auswertung. Eine Antwort nach Ablauf zählt nicht.
+Kurz vor Schluss öffnet die nächste richtige Antwort auf dem Hauptweg den Ausgang, wenn sie einen neuen Weg freilegt. Das Zeitfenster beträgt 125 % der typischen Dauer der letzten Aufgaben, mindestens 12 Sekunden, höchstens 90 Sekunden und höchstens 10 % der Spielzeit. Bei **0:00** bleibt die offene Aufgabe mit euren Eingaben stehen. Rechnet ohne Zeitdruck weiter und drückt „Abgeben“. Die letzte Antwort zählt, auch wenn sie erst nach Ablauf kommt. Der Bericht zeigt die tatsächliche Spielzeit. Ihr könnt weiterhin Joker nutzen und das Wegbuch lesen. Zurückgehen und Austauschen der Aufgabe sind jetzt gesperrt. Nach der Abgabe folgt direkt die Auswertung, ohne einen weiteren Weg oder einen nachträglichen Sieg. Ist keine Aufgabe offen, etwa an einer Mauer, erscheint die Auswertung sofort.
 
 ### Rechenweg
 

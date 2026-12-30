@@ -2,8 +2,32 @@ const test=require('node:test'),assert=require('node:assert/strict'),E=require('
 const cfg=overrides=>({...JSON.parse(JSON.stringify(E.DEFAULT)),...overrides});
 const solve=(s,correct=true,now=1001)=>{let n=E.node(s);return E.answer(s,n.task.answer+(correct?0:1),s.assigned[n.id],n.task.q,now);};
 test('all category weights and bounds are validated',()=>{assert.throws(()=>E.validate(cfg({duration:41})));assert.throws(()=>E.validate(cfg({duration:4})));assert.throws(()=>E.validate(cfg({weights:{...E.DEFAULT.weights,add:16}})));assert.throws(()=>E.validate(cfg({jokers:4})));assert.throws(()=>E.validate(cfg({players:3})));for(let g of [3,4,5])assert(E.validate(cfg({grade:g,weights:E.PRESETS[g]})));});
-test('every wrong main turn reaches a wall after 1–3 additional tasks, regardless of subsequent responses',()=>{for(let seed=1;seed<=70;seed++){let c=cfg({duration:40}),g=E.build(c,seed);for(let i=0;i<g.length;i++){let branch=g.nodes[`m${i}`].no;function traverse(id,depth){let n=g.nodes[id];if(n.wall){assert(depth>=1&&depth<=3);return;}assert(n.task);traverse(n.yes,depth+1);traverse(n.no,depth+1);}traverse(branch,0);}}});
-test('backtracking restores exact question and direction, and a correction opens a different route',()=>{let s=E.create(cfg({duration:10}),7,1000);let q=E.node(s).task.q;solve(s,false);let bad=s.lastDirection;let steps=1;while(!E.node(s).wall){solve(s,true);steps++;}assert(steps>=2&&steps<=4);let previous=steps;E.back(s,previous);assert.equal(E.node(s).task.q,q);solve(s,false);assert.equal(s.lastDirection,bad);E.back(s,1);solve(s,true);assert.notEqual(s.lastDirection,bad);assert.equal(E.node(s).id,'m1');assert.equal(E.stats(s).corrected,1);});
+test('each difficulty produces all and only its specified distances',()=>{
+ const ranges={easy:[0,1],medium:[0,1,2],hard:[1,2],veryHard:[0,1,2,3]};
+ assert.deepEqual(Object.keys(E.DEAD_ENDS),Object.keys(ranges));
+ for(const [key,allowed] of Object.entries(ranges)){
+  const c=cfg({deadEndLength:key}),seen=new Set();
+  for(let seed=1;seed<=60;seed++){
+   const g=E.build(c,seed);
+   function traverse(id,d){
+    const n=g.nodes[id];
+    if(n.wall){assert(allowed.includes(d));return;}
+    traverse(n.yes,d+1);traverse(n.no,d+1);
+   }
+   for(let i=0;i<g.length;i++)traverse(g.nodes['m'+i].no,0);
+   const s=E.create(c,seed,1000);
+   solve(s,false);
+   let count=0;
+   while(!E.node(s).wall){assert(count<3);solve(s,count++%2===0);}
+   seen.add(count);
+   assert.equal(E.help(s).id,'m0');
+   E.back(s,count+1);solve(s,true);
+   assert.equal(E.node(s).id,'m1');
+  }
+  assert.deepEqual([...seen].sort(),allowed);
+ }
+});
+test('backtracking restores exact question and direction, and a correction opens a different route',()=>{let s=E.create(cfg({duration:10}),7,1000);let q=E.node(s).task.q;solve(s,false);let bad=s.lastDirection;let steps=1;while(!E.node(s).wall){solve(s,true);steps++;}assert(steps>=1&&steps<=3);let previous=steps;E.back(s,previous);assert.equal(E.node(s).task.q,q);solve(s,false);assert.equal(s.lastDirection,bad);E.back(s,1);solve(s,true);assert.notEqual(s.lastDirection,bad);assert.equal(E.node(s).id,'m1');assert.equal(E.stats(s).corrected,1);});
 test('correct uninterrupted route reaches real exit; solo and 75:25 assignment',()=>{for(let count of [1,2]){let s=E.create(cfg({players:count,duration:40}),9,1000);let i=0;while(!E.node(s).exit&&i<80){assert.equal(s.assigned[E.node(s).id],count===2&&i%4===3?1:0);solve(s,true,1000+(i+1)*30000);i++;}assert.equal(s.reason,'exit');assert.equal(i,79);assert.equal(E.stats(s).right,i);}});
 test('takeover does not change original assignment and retries keep it',()=>{let s=E.create(cfg({duration:20}),4,1000);for(let i=0;i<3;i++)solve(s);let n=E.node(s);assert.equal(s.assigned[n.id],1);E.answer(s,n.task.answer,0,n.task.q,1001);assert.equal(E.stats(s).takeovers,1);E.back(s);assert.equal(E.node(s).id,n.id);assert.equal(s.assigned[n.id],1);});
 test('zero weights never occur; subtraction nonnegative, division exact, modes and digit limits observed',()=>{for(let g of [3,4,5])for(let t of E.TYPES)for(let mode of ['small','large','both']){let c=cfg({grade:g,mulMode:mode,divMode:mode,addDigits:2,subDigits:2,weights:Object.fromEntries(E.TYPES.map(k=>[k,k===t?100:0]))});let m=E.build(c,17);for(let n of Object.values(m.nodes)){if(!n.task)continue;let q=n.task;assert.equal(q.type,t);assert(Number.isSafeInteger(q.answer)&&q.answer>=0);if(t==='sub'||t==='add')assert(q.q.split(/\D+/).filter(Boolean).every(v=>Number(v)<100));if(t==='div'){let [a,b]=q.q.split(' : ').map(Number);assert.equal(a/b,q.answer);assert.equal(a%b,0);if(mode==='small')assert(a<=100&&b<=10);}if(t==='mul'&&mode==='small')assert(q.q.split(' × ').map(Number).every(x=>x<=10));}}});
@@ -124,7 +148,7 @@ test('a return step counts places, never the number of attempts or matching text
 test('all delayed walls offer the full return distance without using a joker',()=>{
  const depths=new Set();
  for(let seed=0;seed<70;seed++){
-  const s=E.create(cfg({duration:40}),seed,1000);
+  const s=E.create(cfg({duration:40,deadEndLength:'veryHard'}),seed,1000);
   solve(s,true);solve(s,true);solve(s,false);
   while(!E.node(s).wall)solve(s,true);
   const steps=s.path.length-1-2;
@@ -137,10 +161,10 @@ test('all delayed walls offer the full return distance without using a joker',()
   assert.equal(E.node(s).id,'m3');
   assert.equal(s.jokers,3);
  }
- assert.deepEqual([...depths].sort(),[2,3,4]);
+ assert.deepEqual([...depths].sort(),[1,2,3,4]);
 });
 
-test('fixed detours last exactly 1–5 additional answers, including errors',()=>{
+test('legacy fixed detours last exactly 1–5 additional answers, including errors',()=>{
  for(const bad of [-1,6,1.5,'1'])assert.throws(()=>E.validate(cfg({deadEndLength:bad})));
  for(let d=1;d<=5;d++){
   const s=E.create(cfg({deadEndLength:d}),9,1000);

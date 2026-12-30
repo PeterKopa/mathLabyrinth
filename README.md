@@ -14,13 +14,24 @@ Alternativ statisch hosten, z. B. lokal mit `python3 -m http.server 8000` im Rep
 
 - Die Spielanleitung auf der Startseite und während der Runde enthält Beispiele für Aufgaben und Rechenwege.
 - Allein oder zu zweit spielen. Bei zwei Spielern werden neue Aufgaben im Rhythmus 3 zu 1 zugeteilt. Spieler 1 darf Aufgaben des zweiten Spielers übernehmen.
-- Rechnet und drückt „Nebel lichten“. Ihr seht eine Richtung. Ein falscher Abzweig führt nach **1 bis 5 weiteren Aufgaben** zur Mauer. Die Aufgabe am Abzweig zählt dabei nicht mit. „Zufall“ nimmt wie bisher 1 bis 3 weitere Aufgaben.
+- Rechnet und drückt „Nebel lichten“. Ihr seht eine Richtung. Die Zahl der weiteren Aufgaben bis zur Mauer wird pro Abzweig aus dem gewählten Bereich ausgelost. Bei einem erneuten Besuch bleibt sie gleich.
 - Nach einer richtigen Antwort prüft die App den bisherigen Weg beider Spieler. Ist noch ein früherer Fehler offen, erscheint sofort „Prüft gemeinsam eure früheren Rechnungen.“ Der kostenlose Hinweis verrät weder Ort noch Lösung. Pro Station zählt der letzte Versuch. Verlassene Wege zählen nicht.
 - Das **Wegbuch** vereint Karte und Tagebuch. Es zeigt Richtungen, besuchte Orte, Mauern und alle Versuche mit Rechenwegen. Tippt auf ↶, um direkt zu einer früheren Aufgabe zu springen. Auch mehrere Schritte zurück kosten keinen Joker. Sind beide Wege von einem Ort bis zur Mauer erkundet, könnt ihr von dort weiter zurückgehen, ohne dieselbe Aufgabe erneut einzugeben.
 - **0 bis 3 gemeinsame Joker**. Beim Rechnen zeigt ein Joker die Schritte zur aktuellen Aufgabe. Den letzten Schritt rechnet ihr selbst. An der Mauer zeigt ein Joker die Rechnung und eure Antwort am falschen Abzweig. Ihr könnt direkt dorthin zurückspringen.
 - Über **Zahlenbereich** könnt ihr während der Runde die Klassenstufe und Zahlenbereiche ändern. Die Änderung gilt für neue Aufgaben. Auf Wunsch ersetzt ihr auch die offene Aufgabe und löscht deren Entwurf. Bereits beantwortete Aufgaben und Aufgaben mit Joker bleiben erhalten.
 - **Abbrechen** führt nach Bestätigung zur Auswertung. Der Spielname oben links führt zur Startseite. Während des Spiels müsst ihr das Verlassen ohne Auswertung bestätigen.
 - Über den kopierbaren Spielbericht könnt ihr Antworten, Rechenwege, Fehler, Korrekturen und die Teamstatistik nachlesen. Die App speichert die Runde nach Möglichkeit im Browser. Löschen der Browserdaten entfernt den Spielstand.
+
+### Aufgaben bis zur Mauer
+
+| Stufe | Weitere Aufgaben |
+| --- | --- |
+| Leicht | 0 bis 1 |
+| Mittel | 0 bis 2 |
+| Schwer | 1 bis 2 |
+| Sehr schwer | 0 bis 3 |
+
+Die Stufe beeinflusst nur die Länge der Sackgassen. Die Klassenstufe und der Aufgabenmix bleiben unabhängig davon.
 
 ### Zeit und Schwierigkeit
 

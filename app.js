@@ -8,9 +8,15 @@ const clone=x=>JSON.parse(JSON.stringify(x));
 function load(k){try{return JSON.parse(localStorage.getItem(k)||'null');}catch{return null;}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch{/* Game still works in memory. */}}
 function remove(k){try{localStorage.removeItem(k);}catch{}}
-let config=clone(E.DEFAULT),saved=load(CFG);try{if(saved&&E.validate(saved))config={...config,...saved};}catch{}
+function setupConfig(c){
+ const result={...clone(E.DEFAULT),...clone(c)};
+ if(typeof result.deadEndLength==='number')result.deadEndLength=E.DEFAULT.deadEndLength;
+ return result;
+}
+const wallOptions=Object.entries(E.DEAD_ENDS).map(([key,{label,min,max}])=>[key,label+' ('+min+' bis '+max+')']);
+let config=clone(E.DEFAULT),saved=load(CFG);try{if(saved&&E.validate(saved))config=setupConfig(saved);}catch{}
 let state=load(STORAGE);if(!state||state.version!==1||!state.config||!state.nodes||!Array.isArray(state.path)||!state.nodes[state.path.at(-1)])state=null;
-if(state){state.config.deadEndLength??=0;config=clone(state.config);}
+if(state){state.config.deadEndLength??=0;config=setupConfig(state.config);}
 let step=0,mode=state?(state.endedAt!==null?'end':'play'):'setup',takeover=false;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
@@ -30,7 +36,7 @@ function wizard(){
  header.textContent='Klasse 3–5';let inner='';
  if(step===0){inner=`<div class="eyebrow">Schritt 1 von 3</div><h1>Wählt euer Niveau</h1><p class="muted">Entdeckt gemeinsam den Weg aus dem Morgennebel.</p><div class="choice-grid">${[3,4,5].map(g=>`<button class="choice ${config.grade===g?'selected':''}" data-action="grade" data-value="${g}" aria-pressed="${config.grade===g}"><strong>Klasse ${g}</strong><small>${g===3?'Einmaleins und Grundrechnen':g===4?'Größere Zahlen und Division':'Potenzen und komplexere Aufgaben'}</small></button>`).join('')}</div><button class="primary wide" data-action="next">Aufgaben wählen</button><button class="outline" data-action="guide">So spielt ihr · mit Beispielen</button>`;}
  if(step===1){inner=`<div class="eyebrow">Schritt 2 von 3</div><h1>Aufgabenmix</h1><p class="muted">Stellt ein, wie häufig jede Rechenart vorkommt. 0 % schaltet sie aus.</p><div class="weight-list">${['pow','add','sub','mul','div','mix'].map(k=>`<div class="weight"><label for="weight-${k}">${labels[k]}</label><input id="weight-${k}" type="range" min="0" max="100" value="${config.weights[k]}" data-weight="${k}" aria-label="${labels[k]} Anteil"><div class="weight-num"><input type="number" id="num-${k}" data-weight="${k}" min="0" max="100" step="1" value="${config.weights[k]}" aria-label="${labels[k]} Prozent">%</div></div>`).join('')}</div><div class="total ${sum()===100?'':'bad'}" id="total"><span>Gesamtanteil</span><strong id="sum">${sum()} %</strong></div><div class="settings-grid">${Object.entries(ranges).filter(([k])=>k!=='grade').map(([k,[label,opts]])=>selectField(k,label,opts)).join('')}</div><div class="form-error" id="error"></div><div class="config-actions"><button class="outline" data-action="prev">Zurück</button><button class="primary next" id="nextBtn" data-action="next" ${sum()!==100?'disabled':''}>Spieleinstellungen</button></div>`;}
- if(step===2){inner=`<div class="eyebrow">Schritt 3 von 3</div><h1>Bereit fürs Abenteuer?</h1><div class="settings-grid">${selectField('duration','Spieldauer',Array.from({length:36},(_,i)=>[i+5,`${i+5} Minuten`]))}${selectField('deadEndLength','Aufgaben bis zur Mauer',[[0,'Zufall (1–3)'],...Array.from({length:5},(_,i)=>[i+1,i?i+1+' Aufgaben':'1 Aufgabe'])])}${selectField('jokers','Gemeinsame Joker',[[0,'Keine'],[1,'1 Joker'],[2,'2 Joker'],[3,'3 Joker']])}${selectField('players','Spielerzahl',[[1,'1 Spieler'],[2,'2 Spieler']])}<div class="field"><label>Aufgabenverteilung</label><p class="muted" id="distribution">${config.players===2?'Spieler 1: 75 % / Spieler 2: 25 %':'Spieler 1: 100 %'}</p></div></div><div id="avatarChoices">${avatarChoices()}</div><p class="muted">Die Aufgabe am Abzweig zählt nicht mit. Erst nach den weiteren Aufgaben seht ihr die Mauer. Die Spielzeit beginnt beim Betreten.</p><div class="config-actions"><button class="outline" data-action="prev">Zurück</button><button class="primary next" data-action="start">Labyrinth betreten</button></div>`;}
+ if(step===2){inner=`<div class="eyebrow">Schritt 3 von 3</div><h1>Bereit fürs Abenteuer?</h1><div class="settings-grid">${selectField('duration','Spieldauer',Array.from({length:36},(_,i)=>[i+5,`${i+5} Minuten`]))}${selectField('deadEndLength','Aufgaben bis zur Mauer',wallOptions)}${selectField('jokers','Gemeinsame Joker',[[0,'Keine'],[1,'1 Joker'],[2,'2 Joker'],[3,'3 Joker']])}${selectField('players','Spielerzahl',[[1,'1 Spieler'],[2,'2 Spieler']])}<div class="field"><label>Aufgabenverteilung</label><p class="muted" id="distribution">${config.players===2?'Spieler 1: 75 % / Spieler 2: 25 %':'Spieler 1: 100 %'}</p></div></div><div id="avatarChoices">${avatarChoices()}</div><p class="muted">Für jeden falschen Abzweig wird eine Anzahl aus dem gewählten Bereich ausgelost. Die Spielzeit beginnt beim Betreten.</p><div class="config-actions"><button class="outline" data-action="prev">Zurück</button><button class="primary next" data-action="start">Labyrinth betreten</button></div>`;}
  app.innerHTML=`<div class="card">${step===0?scene({art:0,title:'Das Nebellabyrinth'},config,'welcome'):''}<div class="body stack"><div class="stepbar" aria-label="Schritt ${step+1} von 3">${[0,1,2].map(x=>`<span class="${x<=step?'active':''}"></span>`).join('')}</div>${inner}</div></div>`;
 }
 function avatarChoices(){return Array.from({length:config.players},(_,i)=>`<div class="field" style="margin-bottom:10px"><label>Figur für Spieler ${i+1}</label><div class="avatars">${ICONS.map(a=>`<button class="avatar ${config.avatars[i]===a?'selected':''}" aria-label="Spieler ${i+1}: ${a}" aria-pressed="${config.avatars[i]===a}" data-action="avatar" data-player="${i}" data-value="${a}">${a}</button>`).join('')}</div></div>`).join('');}
@@ -47,7 +53,7 @@ function guide(){
   <div class="help-box">Beispiel für 24 × 13<br>24 × 10 = 240<br>24 × 3 = 72<br>240 + 72 = 312</div>
   <p>Schreibt bei schweren Aufgaben eine Rechnung pro Zeile. Die letzte muss zum Ergebnis passen. Ihr könnt auch * für Mal, : für Geteilt und ^ für Hoch tippen. Mit A− und A+ ändert ihr Schrift und Feldgröße.</p>
   <h3>3 · Findet den Weg zurück</h3>
-  <p>Nach einem Fehler kommen noch weitere Rechnungen, dann eine Mauer. Manchmal erinnert euch das Spiel ans Nachprüfen. Öffnet dann das Wegbuch und schaut euch die früheren Rechnungen an. Auch mehrere Schritte zurück sind kostenlos.</p>
+  <p>Wie viele Aufgaben nach einem falschen Abzweig bis zur Mauer kommen, hängt von eurer gewählten Stufe ab. Manchmal erinnert euch das Spiel ans Nachprüfen. Öffnet dann das Wegbuch und schaut euch die früheren Rechnungen an. Auch mehrere Schritte zurück sind kostenlos.</p>
   <p>💎 Ein gemeinsamer Joker zeigt euch beim Rechnen die Schritte. An einer Mauer zeigt er, wo ihr falsch abgebogen seid.</p>
   <h3>4 · Öffnet den Ausgang</h3>
   <p>Die Uhr läuft auch im Wegbuch und in Menüs weiter. Kurz vor Schluss öffnet eine richtige neue Aufgabe auf dem Hauptweg den Ausgang. Bei 0:00 dürft ihr die aktuelle Aufgabe in Ruhe fertig rechnen. Die Antwort zählt noch. Danach seht ihr die Auswertung.</p>
@@ -75,7 +81,7 @@ function applyRange(){
   values[k]=typeof state.config[k]==='number'?Number(value):value;
  }
  const replaced=E.changeRange(state,values,document.getElementById('replaceTask')?.checked);
- config=clone(state.config);save(CFG,config);persist();closeDialog();
+ config=setupConfig(state.config);save(CFG,config);persist();closeDialog();
  if(replaced)render();
 }
 function resizeWork(delta){
@@ -112,7 +118,7 @@ function switchPlayer(){
 }
 function stepLabel(count){return count===1?'1 Schritt zurück':count+' Schritte zurück';}
 function returnButtons(expanded){
- const options=E.returnOptions(state,expanded?Math.max(4,(state.config.deadEndLength||3)+1):2);
+ const options=E.returnOptions(state,expanded?Math.max(4,E.deadEndRange(state.config.deadEndLength).max+1):2);
  if(!options.length)return '';
  return `<div class="return-options">${options.map(({steps,task,title})=>
   `<button class="outline" data-action="back" data-value="${steps}" aria-label="${stepLabel(steps)} zu ${esc(title)}, ${esc(task)}">← ${stepLabel(steps)} <strong>${formatQ(task)}</strong></button>`
@@ -247,7 +253,7 @@ async function copyReport(){let report=reportText();try{await navigator.clipboar
 function downloadReport(){let blob=new Blob([reportText()],{type:'text/markdown;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='mathLabyrinth-Bericht.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 document.addEventListener('submit',submit);
 document.addEventListener('input',e=>{let k=e.target.dataset.weight;if(!k)return;let val=e.target.value;if(val==='')return;let v=Math.min(100,Math.max(0,Math.round(Number(val)||0)));config.weights[k]=v;document.getElementById(`weight-${k}`).value=v;document.getElementById(`num-${k}`).value=v;updateTotal();});
-document.addEventListener('change',e=>{let k=e.target.dataset.config;if(!k)return;config[k]=['addDigits','subDigits','jokers','players','duration','deadEndLength'].includes(k)?Number(e.target.value):e.target.value;if(k==='players'){document.getElementById('avatarChoices').innerHTML=avatarChoices();document.getElementById('distribution').textContent=config.players===2?'Spieler 1: 75 % / Spieler 2: 25 %':'Spieler 1: 100 %';}});
+document.addEventListener('change',e=>{let k=e.target.dataset.config;if(!k)return;config[k]=['addDigits','subDigits','jokers','players','duration'].includes(k)?Number(e.target.value):e.target.value;if(k==='players'){document.getElementById('avatarChoices').innerHTML=avatarChoices();document.getElementById('distribution').textContent=config.players===2?'Spieler 1: 75 % / Spieler 2: 25 %':'Spieler 1: 100 %';}});
 document.addEventListener('click',e=>{let b=e.target.closest('button[data-action]');if(!b||b.disabled)return;if(mode==='play'&&!E.remaining(state)){tick();if(mode!=='play'||b.disabled)return;}let a=b.dataset.action,v=b.dataset.value;switch(a){case 'grade':setGrade(Number(v));break;case 'next':if(step===1&&sum()!==100)return;step++;render();break;case 'prev':step--;render();break;case 'avatar':config.avatars[Number(b.dataset.player)]=v;document.getElementById('avatarChoices').innerHTML=avatarChoices();break;case 'start':start();break;case 'back':E.back(state,Number(v));persist();takeover=false;closeDialog();render();break;case 'jump':try{E.jump(state,b.dataset.id);persist();takeover=false;closeDialog();render();}catch(err){showDialog('Hinweis',`<p>${esc(err.message)}</p>`);}break;case 'checkRoute':case 'history':history();break;case 'guide':guide();break;
  case 'range':rangeMenu();break;
  case 'applyRange':applyRange();break;

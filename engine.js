@@ -7,13 +7,26 @@ const LABEL={mul:'Multiplikation',add:'Addition',sub:'Subtraktion',pow:'Potenzen
 const SCENES=[['Nebelgarten',0],['Alter Brunnen',1],['Holzbrücke',2],['Burggarten',3],['Rosenhof',0],['Glockenturm',3],['Silberbach',2],['Sternenbrunnen',1],['Efeubogen',0],['Schlosshof',3],['Lindenweg',0],['Mondbrücke',2],['Blumenbogen',0],['Kristallbrunnen',1],['Sonnenpforte',3]];
 const SIDE=[['Kieselpfad',0],['Moosgarten',0],['Steinbogen',3],['Kleiner Teich',1],['Farnbrücke',2],['Efeuhof',3],['Nebelpfad',0]];
 const PRESETS={3:{mul:40,add:25,sub:25,pow:0,div:10,mix:0},4:{mul:35,add:25,sub:20,pow:0,div:20,mix:0},5:{mul:40,add:15,sub:15,pow:20,div:0,mix:10}};
-const DEFAULT={grade:5,weights:{...PRESETS[5]},addDigits:3,subDigits:2,mulMode:'both',divMode:'small',jokers:3,players:2,duration:40,deadEndLength:0,avatars:['🐼','🧙']};
+const DEAD_ENDS={
+ easy:{label:'Leicht',min:0,max:1},
+ medium:{label:'Mittel',min:0,max:2},
+ hard:{label:'Schwer',min:1,max:2},
+ veryHard:{label:'Sehr schwer',min:0,max:3}
+};
+const DEFAULT={grade:5,weights:{...PRESETS[5]},addDigits:3,subDigits:2,mulMode:'both',divMode:'small',jokers:3,players:2,duration:40,deadEndLength:'medium',avatars:['🐼','🧙']};
+function deadEndRange(key=DEFAULT.deadEndLength){
+ if(Object.prototype.hasOwnProperty.call(DEAD_ENDS,key)&&typeof key==='string')return DEAD_ENDS[key];
+ // Previously saved rounds keep their original distances.
+ if(key===0)return {min:1,max:3};
+ if(Number.isInteger(key)&&key>=1&&key<=5)return {min:key,max:key};
+ throw Error('Bitte wählt eine Stufe für die Aufgaben bis zur Mauer.');
+}
 function validate(c){
  if(!c||![3,4,5].includes(c.grade)) throw Error('Bitte eine Klassenstufe wählen.');
  if(!c.weights||TYPES.some(k=>!Number.isInteger(c.weights[k])||c.weights[k]<0||c.weights[k]>100)||TYPES.reduce((s,k)=>s+c.weights[k],0)!==100)throw Error('Die Aufgabenanteile müssen zusammen genau 100 % ergeben.');
  if(![2,3].includes(c.addDigits)||![2,3].includes(c.subDigits)||!['small','large','both'].includes(c.mulMode)||!['small','large','both'].includes(c.divMode))throw Error('Bitte gültige Zahlenbereiche wählen.');
  if(!Number.isInteger(c.jokers)||c.jokers<0||c.jokers>3||![1,2].includes(c.players)||!Number.isInteger(c.duration)||c.duration<5||c.duration>40)throw Error('Bitte gültige Spieleinstellungen wählen.');
- if(![0,1,2,3,4,5].includes(c.deadEndLength??0))throw Error('Wähle für den Nebenweg 1 bis 5 Aufgaben oder Zufall.');
+ deadEndRange(c.deadEndLength);
  return true;
 }
 function rnd(seed){let s=seed>>>0;return ()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};}
@@ -41,6 +54,7 @@ function build(c,seed,start=0,defer=false){
  validate(c);
  const r=rnd(seed+start*8191),nodes={},length=20,mainNext=schedule(c.weights,r),branchNext=schedule(c.weights,r);
  for(let i=0;i<start%100;i++)mainNext();
+ const {min,max}=deadEndRange(c.deadEndLength);
  let serial=start*32;
  function make(id,level,type,scene,yes,no){
   nodes[id]={id,title:scene[0],art:scene[1],task:task(type,level,c,r),yes,no,correctDir:r()<.5?'links':'rechts'};
@@ -56,16 +70,19 @@ function build(c,seed,start=0,defer=false){
  for(let i=start;i<start+length;i++){
   const scene=SCENES[i%SCENES.length];
   make('m'+i,1,mainNext(),scene,'m'+(i+1),'b'+i);
-  const depth=c.deadEndLength||int(r,1,3);
+  const depth=min===max?min:int(r,min,max);
   if(defer)nodes['m'+i].depth=depth;
   else sideBranch('b'+i,depth,1);
  }
  return {seed,nodes,length};
 }
 // In live sessions only expand the branch that was actually entered.
-// Five additional tasks would otherwise cost 63 extra nodes per main task.
 function enterBranch(s,n,id){
  const depth=n.depth;
+ if(depth===0){
+  s.nodes[id]={id,title:'Steinmauer',art:4,wall:true};
+  return;
+ }
  const r=rnd(s.seed+s.visited.length*3571);
  const choose=schedule(s.config.weights,rnd(s.seed+991));
  const count=s.visited.filter(key=>key.startsWith('b')&&s.nodes[key].task).length;
@@ -242,5 +259,5 @@ function help(s,mode='math',now=Date.now()){
  return result;
 }
 function stats(s){let first=new Map(),corrected=new Set();for(let a of s.attempts){if(!first.has(a.id))first.set(a.id,a);else if(!first.get(a.id).ok&&a.ok)corrected.add(a.id);}let per=[0,1].slice(0,s.config.players).map(p=>{let attempts=s.attempts.filter(a=>a.player===p),fst=[...first.values()].filter(a=>a.player===p);return {player:p,total:attempts.length,right:attempts.filter(a=>a.ok).length,first:fst.length,firstRight:fst.filter(a=>a.ok).length};});return {attempts:s.attempts.length,right:s.attempts.filter(a=>a.ok).length,first:first.size,firstRight:[...first.values()].filter(a=>a.ok).length,corrected:corrected.size,per,walls:s.walls.length,uniqueWalls:new Set(s.walls).size,returns:s.returns,returnSteps:s.returnSteps,jokers:s.config.jokers-s.jokers,takeovers:s.attempts.filter(a=>a.assigned!==a.player).length,seconds:Math.max(0,Math.floor(((s.endedAt??Date.now())-s.startedAt)/1000))};}
-const api={TYPES,LABEL,PRESETS,DEFAULT,validate,rnd,task,build,create,node,remaining,finish,checkTime,answer,back,jump,journal,returnOptions,knownWall,exploredEnds,help,stats,exitWindow,changeRange,canReplace,openMistake,detour}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MazeEngine=api;
+const api={TYPES,LABEL,PRESETS,DEFAULT,DEAD_ENDS,deadEndRange,validate,rnd,task,build,create,node,remaining,finish,checkTime,answer,back,jump,journal,returnOptions,knownWall,exploredEnds,help,stats,exitWindow,changeRange,canReplace,openMistake,detour}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MazeEngine=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

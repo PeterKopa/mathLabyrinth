@@ -12,20 +12,45 @@ Alternativ statisch hosten, z. B. lokal mit `python3 -m http.server 8000` im Rep
 
 ## Spiel
 
+- Wählt ein Labyrinth aus. Neben dem Nebellabyrinth gibt es Dschungel, Pyramide und Zauberwald. Alle Bilder liegen lokal im Spiel.
+- Bei zwei Spielern ist jede fünfte neue Station eine **Teamaufgabe**. Ihr könnt auch jede dritte oder achte wählen oder sie ausschalten. Jeder rechnet einen Teil, dann drückt ihr **Gemeinsam abgeben**. Ihr könnt mit demselben Joker beide Rechenhilfen öffnen. Das Wegbuch zeigt beide Rechnungen.
+
 - Die Spielanleitung auf der Startseite und während der Runde enthält Beispiele für Aufgaben und Rechenwege.
-- Bei zwei Spielern gibt es im dritten Schritt einen **Regler für die Aufgabenverteilung**. Standardmäßig wechselt ihr euch ab (50/50). Bei 75/25 erhält Spieler 1 drei von vier neuen Aufgaben. Die Anteile lassen sich von 0 bis 100 % einstellen und werden mit der Konfiguration gespeichert.
-- Beide können jederzeit übernehmen. Die Eingaben bleiben beim Wechsel stehen. Für den Bericht zählt, wer die Antwort abgibt. Übernahmen und neue Versuche am selben Ort verändern die Reihenfolge der nächsten Aufgaben nicht. Spielt ihr allein, entfällt der Regler.
+- Bei zwei Spielern gibt es im dritten Schritt einen **Regler für die Aufgabenverteilung**. Standardmäßig wechselt ihr euch ab (50/50). Bei 75/25 erhält Spieler 1 drei von vier neuen Einzelaufgaben. Die Anteile lassen sich von 0 bis 100 % einstellen und werden mit der Konfiguration gespeichert.
+- Bei Einzelaufgaben können beide jederzeit übernehmen. Die Eingaben bleiben beim Wechsel stehen. Für den Bericht zählt, wer die Antwort abgibt. Übernahmen und neue Versuche am selben Ort verändern die Reihenfolge der nächsten Aufgaben nicht. Spielt ihr allein, entfällt der Regler.
 - Rechnet und drückt „Nebel lichten“. Ihr seht eine Richtung. Die Zahl der weiteren Aufgaben bis zur Mauer wird pro Abzweig aus dem gewählten Bereich ausgelost. Bei einem erneuten Besuch bleibt sie gleich.
 - Erst an der Mauer erscheint „Prüft gemeinsam eure früheren Rechnungen.“ Beim Zurückgehen verschwindet der Hinweis. Er kostet keinen Joker und verrät weder Ort noch Lösung. Ihr könnt das Wegbuch jederzeit selbst öffnen.
 - Das **Wegbuch** zeigt alle besuchten Stationen im Labyrinth. Die Fahne markiert den Start, der gelbe Ring euren Standort. Gold zeigt euren aktuellen Weg, Grau die früheren Wege. Eine Mauer markiert eine besuchte Sackgasse. Jede Station kann nach links, geradeaus oder nach rechts weiterführen. Die Richtung verrät keine Lösung.
 - Verschiebt die Karte mit der Maus oder dem Finger. Mit **Alles** seht ihr die ganze Strecke, mit **Standort** findet ihr zurück zu eurer Figur. Tippt auf eine Station für die Rechnung und die bisherigen Antworten. Unter **Alle Einträge** findet ihr das vollständige Tagebuch. Die Karte bleibt nach der Runde in der Auswertung verfügbar.
 - Mit ↶ könnt ihr kostenlos zu einem früheren Ort auf dem aktuellen Weg zurückspringen. Sind beide Wege von einem Ort bis zur Mauer erkundet, könnt ihr weiter zurückgehen, ohne dieselbe Aufgabe erneut einzugeben.
 - **0 bis 3 gemeinsame Joker**. Beim Rechnen zeigt ein Joker die Schritte zur aktuellen Aufgabe. Den letzten Schritt rechnet ihr selbst. An der Mauer zeigt ein Joker die Rechnung und eure Antwort am falschen Abzweig. Ihr könnt direkt dorthin zurückspringen.
+- Mit **Ins Rechenblatt übernehmen** fügt ihr die Jokerhilfe direkt ein. Ihr könnt eigene Notizen behalten und den Text anhängen. Vor dem Ersetzen fragt das Spiel nach.
 - **Rechenweg kopieren** übernimmt alle angezeigten Schritte mit Zeilenumbrüchen und Fragezeichen. Fügt den Text ins Rechenfeld ein und ersetzt das Fragezeichen durch eure Lösung. Die Prüfung versteht auch Sätze wie „Zerlege 249 in 240 + 9.“ An der Mauer gibt es **Hinweis kopieren**. Falls der Browser nicht direkt kopieren kann, markiert die App den Text zum Kopieren.
 - **Joker · gratis** öffnet eine bereits bezahlte Hilfe ohne weiteren Verbrauch. Das gilt für beide Spieler, beim Zurückgehen und nach dem Neuladen, auch mit 0 Jokern. Eine Rechenhilfe gilt für die jeweilige Station. Eine Abzweighilfe gilt für denselben falschen Abzweig, auch wenn ihr an einer anderen Mauer landet. Die beiden Hilfen zählen getrennt.
 - Über **Zahlenbereich** könnt ihr während der Runde die Klassenstufe und Zahlenbereiche ändern. Die Änderung gilt für neue Aufgaben. Auf Wunsch ersetzt ihr auch die offene Aufgabe und löscht deren Entwurf. Bereits beantwortete Aufgaben und Aufgaben mit Joker bleiben erhalten.
 - **Abbrechen** führt nach Bestätigung zur Auswertung. Der Spielname oben links führt zur Startseite. Während des Spiels müsst ihr das Verlassen ohne Auswertung bestätigen.
 - Über den kopierbaren Spielbericht könnt ihr Antworten, Rechenwege, Fehler, Korrekturen und die Teamstatistik nachlesen. Die App speichert die Runde nach Möglichkeit im Browser. Löschen der Browserdaten entfernt den Spielstand.
+
+### Schatzkammer und Spielbericht
+
+Die Schatzkammer öffnet sich bei einem Sieg, nach Zeitablauf und beim bestätigten Abbruch mit Auswertung. Wer über den Spielnamen die Runde ausdrücklich löscht, verwirft den Spielstand.
+
+- **Medaillen** sind während des Spiels verborgen. Bei der ersten richtigen Abgabe pro Station wird einmal ausgelost. Bei einer Teamaufgabe müssen beide Antworten bei derselben Abgabe stimmen. Die Medaille gehört dann dem Team. Wiederholungen einer bereits gelösten Station bringen keine weiteren Chancen.
+- **Fehlerdetektiv** gibt es für jede zunächst falsche Teil- oder Einzelaufgabe, die dieselbe Person ohne Joker und ohne Spielerwechsel selbst korrigiert.
+- **Jokerfunde** füllen nur leere Plätze bis zum eingestellten Vorrat auf. Bei null Jokern gibt es keine Funde. Dafür muss eine neue Station beim ersten Versuch ohne Joker gelöst werden. Ein Fund erscheint erst zwei bis vier neue Stationen später, damit ihr die Bewertung nicht direkt ablesen könnt. Es kann jeweils nur ein Fund unterwegs sein.
+
+| Schwierigkeit der Aufgabe | Medaille beim ersten Versuch | Jokerfund bei freiem Platz |
+| --- | ---: | ---: |
+| 1 | 15 % | 5 % |
+| 2 | 25 % | 10 % |
+| 3 | 40 % | 18 % |
+| 4 | 60 % | 28 % |
+| 5 | 80 % | 40 % |
+
+Für die Chancen zählen Aufgaben mit empfohlenem Rechenweg eine Stufe höher, höchstens bis Stufe 5. Die Medaillenchance halbiert sich bei jedem weiteren Versuch. Aus 60 % werden so 30 %, dann 15 %. Die Wahl der Strecke bis zur Mauer bleibt davon unabhängig.
+
+Die Auswertung zeigt für jede Rechenart und Person, wie viele erste Antworten stimmten und wie lange die erste Abgabe im Mittel dauerte. Bei Teamaufgaben zählt für beide Teile die gemeinsame Zeit. Pausen und ältere Antworten ohne Zeitangabe gehen nicht in die Zeitmessung ein. Die Joker zählen für die ganze Gruppe. Erneutes Öffnen ist kostenlos. Ihr seht außerdem Übernahmen, eigene Korrekturen und Aufgaben zum Üben. Der Bericht enthält die Funde und den tatsächlichen Verbrauch, auch wenn unterwegs Joker nachgefüllt wurden.
+
 
 ### Aufgaben bis zur Mauer
 
@@ -42,11 +67,13 @@ Die Stufe beeinflusst nur die Länge der Sackgassen. Die Klassenstufe und der Au
 
 Die Uhr läuft ab dem Betreten des Labyrinths **5 bis 40 Minuten**, auch im Wegbuch und in Menüs. Die Strecke wächst bei Bedarf. Der Hauptweg wird im Lauf der Zeit schwerer, auf Nebenwegen werden die Aufgaben leichter.
 
+Mit **Pause** könnt ihr die Uhr pro Unterbrechung bis zu fünf Minuten anhalten. Die Aufgabe bleibt verdeckt und eure Eingaben bleiben erhalten. Ihr könnt vorher weiterspielen oder die Uhr nach fünf Minuten automatisch weiterlaufen lassen.
+
 Kurz vor Schluss öffnet die nächste richtige Antwort auf dem Hauptweg den Ausgang, wenn sie einen neuen Weg freilegt. Das Zeitfenster beträgt 125 % der typischen Dauer der letzten Aufgaben, mindestens 12 Sekunden, höchstens 90 Sekunden und höchstens 10 % der Spielzeit. Bei **0:00** bleibt die offene Aufgabe mit euren Eingaben stehen. Rechnet ohne Zeitdruck weiter und drückt „Abgeben“. Die letzte Antwort zählt, auch wenn sie erst nach Ablauf kommt. Der Bericht zeigt die tatsächliche Spielzeit. Ihr könnt weiterhin Joker nutzen und das Wegbuch lesen. Zurückgehen und Austauschen der Aufgabe sind jetzt gesperrt. Nach der Abgabe folgt direkt die Auswertung, ohne einen weiteren Weg oder einen nachträglichen Sieg. Ist keine Aufgabe offen, etwa an einer Mauer, erscheint die Auswertung sofort.
 
 ### Rechenweg
 
-Ihr könnt Rechenwege wie im Heft oder in einer Zeile schreiben. Das Feld ist freiwillig und bei schweren Aufgaben schon offen. Es wächst bis auf zehn Zeilen mit. Das Schreibfeld, das Wegbuch und die Auswertung zeigen kariertes Papier. Jedes Zeichen und jedes Leerzeichen belegt ein Kästchen. Über **Karo** könnt ihr das Raster abschalten. Die App merkt sich die Einstellung auf dem Gerät. Mit **A− / A+** ändert ihr Schrift, Kästchen und Feldgröße. Auch ohne Raster hält eine feste Zeichenbreite die Spalten untereinander. Im Markdown-Bericht stehen die Rechnungen deshalb in eigenen Textblöcken.
+Ihr könnt Rechenwege wie im Heft oder in einer Zeile schreiben. Das Feld ist freiwillig und bei schweren Einzelaufgaben schon offen. Es wächst bis auf zehn Zeilen mit. Das Schreibfeld, das Wegbuch und die Auswertung zeigen kariertes Papier. Jedes Zeichen und jedes Leerzeichen belegt ein Kästchen. Über **Karo** könnt ihr das Raster abschalten. Die App merkt sich die Einstellung auf dem Gerät. Mit **A− / A+** ändert ihr Schrift, Kästchen und Feldgröße. Auch ohne Raster hält eine feste Zeichenbreite die Spalten untereinander. Im Markdown-Bericht stehen die Rechnungen deshalb in eigenen Textblöcken.
 
 **Plus und Minus** könnt ihr in Schritten rechnen oder untereinander schreiben. Schreibt den Übertrag als eigene Zeile oder mit der Beschriftung `Übertrag: 1`. Auch das Ergänzen von 47 bis 83 ist möglich.
 
@@ -104,6 +131,8 @@ Ergebnis: 64
 **Nur die Antwort bestimmt den Weg.** Bei 47 × 3 zählt 141 auch dann als richtig, wenn die letzte Zeile `120 + 21 = 141` fehlt. Erst in der Auswertung und im Bericht seht ihr die Einschätzung des Rechenwegs.
 
 - **Rechenschritte stimmen** bedeutet, dass die erkannten Rechnungen stimmen und zur Eingabe passen.
+- **Potenz prüfen** erklärt zum Beispiel, warum bei `2^5` die Rechnung `2 × 5 = 10` nicht passt.
+- **Bezug zur Aufgabe unklar** erscheint zum Beispiel bei `3237 + 0 = 3237` zur Aufgabe `249 × 13`. Auch ein ungewöhnlicher Lösungsweg kann so markiert werden.
 - **Nicht vollständig geprüft** bedeutet, dass die Angabe fehlt, unklar ist oder sich nicht mit der Eingabe abgleichen lässt.
 - **Rechenfehler** zeigt die Zeilen mit einer erkannten falschen Rechnung.
 
@@ -137,7 +166,8 @@ Wenn ihr die Klasse während der Runde wechselt, werden die verbleibenden Rechen
 - `map.js` zeichnet nur tatsächlich erkundete Wege als interaktive SVG-Karte.
 - `math.js` prüft Rechnungen und erzeugt die Schritte für den Rechenjoker.
 - `app.js`, `index.html`, `style.css`: kompakte Browser-Oberfläche, Assistent, Wegbuch und Bericht.
-- `assets/scenes.jpg`: sechs lokal gespeicherte, eigens erstellte Abenteuerillustrationen.
+- `assets/scenes.jpg`: sechs lokal gespeicherte Abenteuerillustrationen.
+- `assets/worlds.webp` enthält die drei weiteren Welten, das verschlossene Tor und die Schatzkammer.
 - `sw.js`: optionaler Offline-Cache beim statischen Hosting.
 - `tests/engine.test.js`: Regressionstests für die Spielmechanik (Node.js 18+).
 

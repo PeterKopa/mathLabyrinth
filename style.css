@@ -140,3 +140,67 @@
 #helpNotice{color:var(--green);font-weight:600}
 .help-fallback{display:block;width:100%;margin-top:8px;font-size:16px}
 @media(max-width:440px){.help-actions{grid-template-columns:1fr}}
+
+.learning{gap:10px}
+.learning summary{cursor:pointer;color:var(--green);font-weight:650}
+.learning p{font-size:14px;line-height:1.45;margin-top:8px}
+.learning .types :is(td,th):not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+.learning .types td:not(:first-child){white-space:nowrap}
+.learning .types tr:last-child td{border-bottom:0}
+.learning-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0}
+.learning-grid div{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:8px 10px;background:#eff4ed;border-radius:10px}
+.learning-grid dt{font-size:14px}
+.learning-grid dd{font-weight:bold;margin:0}
+.learning-player{padding:10px 0;border-top:1px solid var(--line)}
+.learning-player[open] summary{margin-bottom:10px}
+.practice-list{padding-left:20px;line-height:1.6}
+.help-actions button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:480px){
+ .learning .types :is(th,td){padding:8px 3px}
+ .learning .types td:first-child{hyphens:auto;overflow-wrap:anywhere}
+ .learning-grid dt{font-size:13px}
+}
+
+/* Each scene occupies a 3:1 tile. Crop the tile to the banner, never the whole sheet. */
+.scene.atlas{container-type:size;background:#294a3d;overflow:hidden}
+.scene.atlas::before{
+ content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+ width:100%;height:100%;width:max(102cqw,306cqh);height:max(102cqh,34cqw);
+ background:url("assets/worlds.webp") var(--sx,0%) var(--sy,0%)/200% 400% no-repeat
+}
+.atlas-1,.atlas-3,.atlas-5,.atlas-7{--sx:100%}
+.atlas-2,.atlas-3{--sy:33.333333%}
+.atlas-4,.atlas-5{--sy:66.666667%}
+.atlas-6,.atlas-7{--sy:100%}
+.pause-panel{text-align:center;padding:clamp(20px,6vw,48px)}
+#pauseTimer{font-size:clamp(48px,10vw,76px);font-variant-numeric:tabular-nums;color:var(--green)}
+.pause-panel .primary{justify-self:center}
+.team-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.team-pair section{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;gap:6px;min-width:0}
+.team-pair .formula{font-size:clamp(21px,3vw,30px);line-height:1.28;white-space:normal;align-self:center}
+.team-pair .work-tools{flex-wrap:wrap}
+.team-pair .answer-row input{width:0}
+.team-pair section+section{padding-left:12px;border-left:1px solid var(--line)}
+[data-action=hintPart][aria-pressed=true]{background:var(--forest);color:white}
+.treasure{display:grid;gap:10px;padding:16px;border:1px solid #e8d299;border-radius:16px;background:linear-gradient(130deg,#fff1ce,#fffbef);color:#513a13}
+.treasure h2{color:#513a13}
+.treasure p,.treasure li{font-size:14px;line-height:1.5}
+.treasure ul{margin:8px 0 0;padding-left:22px}
+.treasure summary{font-weight:700;cursor:pointer}
+.loot{display:flex;gap:6px;flex-wrap:wrap}
+.loot span{flex:1 1 auto;padding:8px 10px;border-radius:10px;background:#fffdf7;white-space:nowrap;font-size:14px}
+.loot b{float:right;margin-left:12px}
+@media(max-width:600px){
+ .pause span{display:none}
+ .pause{min-width:32px}
+ .team-pair{grid-template-columns:minmax(0,1fr);gap:8px}
+ .team-pair section{gap:4px}
+ .team-pair section+section{border-left:none;border-top:1px solid var(--line);padding:8px 0 0}
+ .team-pair .formula{font-size:24px;padding:0}
+}
+@media(max-width:405px){
+ .topbar .brand{font-size:14px;letter-spacing:-.6px}
+ .header-status{gap:4px;font-size:12px}
+ .header-status .timer{font-size:14px}
+ .header-status .abort{font-size:12px;padding:6px 5px}
+}

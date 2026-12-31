@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),E=require('../engine.js');
-const cfg=overrides=>({...JSON.parse(JSON.stringify(E.DEFAULT)),...overrides});
+const cfg=overrides=>({...JSON.parse(JSON.stringify(E.DEFAULT)),teamEvery:0,...overrides});
 const solve=(s,correct=true,now=1001)=>{let n=E.node(s);return E.answer(s,n.task.answer+(correct?0:1),s.assigned[n.id],n.task.q,now);};
 test('all category weights and bounds are validated',()=>{assert.throws(()=>E.validate(cfg({duration:41})));assert.throws(()=>E.validate(cfg({duration:4})));assert.throws(()=>E.validate(cfg({weights:{...E.DEFAULT.weights,add:101}})));assert.throws(()=>E.validate(cfg({jokers:4})));assert.throws(()=>E.validate(cfg({players:3})));for(let g of [3,4,5])assert(E.validate(cfg({grade:g,weights:E.PRESETS[g]})));});
 test('each difficulty produces all and only its specified distances',()=>{
@@ -885,4 +885,256 @@ test('copy and free replay leave inputs, persisted joker count and clipboard fal
  assert.equal(manual.value,screenshotHint);
  assert.deepEqual(manual.selection,[0,screenshotHint.length]);
  assert.equal(JSON.parse(store.get(key)).helps.length,1);
+});
+
+test('review connects the steps to the task without changing the route',()=>{
+ const power={q:'2^5',answer:32,type:'pow',work:true};
+ for(const answer of [10,32])assert.equal(M.reviewWork(power,'2 × 5 = 10',answer).issue,'power');
+ assert(M.reviewWork(power,'2 × 2 × 2 × 2 × 2 = 32',32).valid);
+ assert.equal(M.reviewWork(screenshotTask,'3237 + 0 = 3237',3237).issue,'unrelated');
+ assert.equal(M.reviewWork(screenshotTask,'3000 + 237 = 3237',3237).issue,'unrelated');
+ assert(M.reviewWork(screenshotTask,'250 × 13 = 3250\n3250 − 13 = 3237',3237).valid);
+ const s=E.create(cfg(),1,0);
+ Object.assign(E.node(s).task,power);
+ E.answer(s,32,0,'30+2=32',100);
+ assert.equal(s.attempts[0].workCheck.issue,'unrelated');
+ assert.equal(E.node(s).id,'m1');
+});
+test('pause time is excluded even on reload, auto-resume and finishing late',()=>{
+ let s=E.create(cfg({duration:5}),7,0);
+ assert(E.pause(s,10000));
+ assert(!E.pause(s,11000));
+ assert.equal(E.pauseLeft(s,11000),299);
+ assert.equal(E.remaining(s,210000),290);
+ assert.throws(()=>solve(s,true,100000));
+ assert(!E.helpStatus(s).available);
+ s=JSON.parse(JSON.stringify(s));
+ E.checkTime(s,315000);
+ assert.equal(s.pausedAt,null);
+ assert.equal(E.remaining(s,315000),285);
+ solve(s,true,315000);
+ assert.equal(s.attempts[0].elapsedMs,15000);
+ E.pause(s,320000);E.resume(s,330000);
+ E.checkTime(s,610000);
+ assert.equal(s.finalTaskId,'m1');
+ assert(!E.pause(s,610000));
+ solve(s,true,612000);
+ assert.equal(s.reason,'time');
+ assert.equal(E.stats(s).seconds,302);
+ assert.equal(s.attempts[1].elapsedMs,287000);
+});
+function pair(s,one=true,two=true,now=4000){
+ const {task,partner}=E.node(s);
+ return E.answer(s,task.answer+Number(!one),0,'',now,task.remainder,
+  {value:partner.answer+Number(!two),rest:partner.remainder});
+}
+test('team submissions are atomic, journaled and recoverable for either part',()=>{
+ for(const bad of [1,2]){
+  const s=E.create(cfg({teamEvery:3,world:'forest',deadEndLength:1}),1,0);
+  solve(s,true,1000);solve(s,true,2000);
+  const n=E.node(s);
+  assert.notEqual(n.task.q,n.partner.q);
+  assert.equal(n.task.type,n.partner.type);
+  assert.equal(n.task.kind,n.partner.kind);
+  assert.equal(n.task.level,n.partner.level);
+  assert.throws(()=>E.answer(s,n.task.answer,0,'',3000));
+  assert.throws(()=>E.answer(s,n.task.answer,0,'',3000,undefined,{value:''}));
+  assert.equal(s.attempts.length,2);
+  pair(s,bad!==1,bad!==2);
+  assert.equal(E.openMistake(s).part,bad);
+  assert(!E.node(s).wall);
+  solve(s,true,5000);
+  assert(E.node(s).wall);
+  const h=E.help(s);
+  assert.equal(h.task,bad===1?n.task.q:n.partner.q);
+  E.jump(s,h.id,6000);
+  pair(s,true,true,7000);
+  assert.equal(E.node(s).id,'m3');
+  assert.equal(E.openMistake(s),null);
+  const visits=E.journal(s).route.find(r=>r.id===n.id).visits;
+  assert.equal(visits.length,2);
+  assert.equal(visits[1].partner.value,n.partner.answer);
+  const st=E.stats(s);
+  assert.equal(st.corrected,1);assert.equal(st.team,1);
+  assert.equal(st.first,5);assert.equal(st.withHelp,1);
+  assert.equal(st.badges.length,0);
+  assert.equal(st.per[bad-1].withHelp,1);
+ }
+});
+test('new worlds, frequency and player shares survive revisits and range changes',()=>{
+ for(const world of Object.keys(E.WORLDS)){
+  const s=E.create({...E.DEFAULT,world},42,0);
+  for(let i=1;i<=12;i++){
+   const n=E.node(s);
+   if(world!=='mist')assert(E.WORLDS[world].places.includes(n.title.split(' · ')[0]));
+   assert.equal(!!n.partner,i%5===0);
+   if(n.partner){
+    E.changeRange(s,{grade:3},true,i*1000);
+    assert(E.typesFor(3).includes(n.partner.type));
+    pair(s,true,true,i*1000+5);
+   }else solve(s,true,i*1000);
+  }
+  assert.deepEqual(E.stats(s).per.map(p=>p.first),[7,7]);
+ }
+ const solo=E.create({...E.DEFAULT,players:1},2,0);
+ for(let i=0;i<10;i++){assert(!E.node(solo).partner);solve(solo,true);}
+ assert.throws(()=>E.validate(cfg({teamEvery:2})));
+ assert.throws(()=>E.validate(cfg({world:'unknown'})));
+});
+test('division with remainder needs both remainders and charges one team hint',()=>{
+ const s=E.create(cfg({teamEvery:3,divRest:'with',jokers:1,weights:{mul:0,add:0,sub:0,pow:0,div:100,mix:0}}),23,0);
+ for(let i=0;i<2;i++){
+  const n=E.node(s);
+  E.answer(s,n.task.answer,i,'',1000+i,n.task.remainder);
+ }
+ const n=E.node(s);
+ assert(E.help(s).partnerLines.length);
+ assert(E.help(s).lines.length);
+ assert.equal(s.jokers,0);
+ assert.throws(()=>E.answer(s,n.task.answer,0,'',2000,n.task.remainder,{value:n.partner.answer}),/Rest/);
+ pair(s,true,true,2401000);
+ assert.equal(s.reason,'time');
+ assert.equal(E.stats(s).right,4);
+ assert.equal(E.stats(s).byType[0].jokers,1);
+ assert.equal(E.stats(s).withHelp,2);
+});
+test('medals require success and cannot be farmed by backtracking',()=>{
+ for(let level=1;level<=5;level++){
+  const t={level};
+  assert.equal(E.medalChance(t,1),[0,.15,.25,.40,.60,.80][level]);
+  assert.equal(E.medalChance(t,3),E.medalChance(t,1)/4);
+  assert.equal(E.refillChance(t),[0,.05,.10,.18,.28,.40][level]);
+ }
+ const s=E.create(cfg({deadEndLength:0}),23,0);
+ solve(s,false);
+ assert.equal(E.stats(s).medals.length,0);
+ E.back(s,1,2000);solve(s,true,3000);
+ E.back(s,1,4000);solve(s,true,5000);
+ const st=E.stats(s);
+ assert.equal(st.medals.length,1);
+ assert.equal(st.medals[0].attempt,2);
+ assert.equal(st.badges.length,1);
+ assert.equal(st.selfCorrected,1);
+ assert.equal(st.firstRight,0);
+ assert.equal(st.byType[0].averageMs,1001);
+ const end=E.create(cfg({duration:5}),23,0);
+ solve(end,true,300100);
+ assert.equal(E.stats(end).medals.length,1);
+});
+test('refills are delayed, respect capacity and preserve the true spend count',()=>{
+ for(const cap of [0,1,3]){
+  const s=E.create(cfg({jokers:cap}),59,0);
+  if(cap===1){E.help(s);E.help(s);}
+  solve(s,true,1000);
+  assert.equal(s.findAt,undefined);
+  solve(s,true,2000);
+  if(cap===1)assert(s.findAt>=4&&s.findAt<=6);
+  else assert.equal(s.findAt,undefined);
+  const due=s.findAt;
+  for(let i=3;i<=6;i++){
+   solve(s,true,i*1000);
+   assert.equal(s.jokers,cap===1&&i<due?0:cap);
+   assert.equal(s.foundNow,i===due);
+  }
+  if(cap===1){E.help(s);E.help(s);}
+  const st=E.stats(s);
+  assert.equal(st.found,cap===1?1:0);
+  assert.equal(st.jokers,cap===1?2:0);
+  assert.equal(st.byType.reduce((n,r)=>n+r.jokers,0),st.jokers);
+ }
+});
+test('a different player correcting the first answer counts as a takeover only',()=>{
+ const s=E.create(cfg({deadEndLength:0}),2,0);
+ solve(s,false,7000);E.back(s,1,8000);
+ E.answer(s,E.node(s).task.answer,1,'',13000);
+ const st=E.stats(s);
+ assert.equal(st.per[1].takeovers,1);
+ assert.equal(st.byType[0].averageMs,7000);
+ assert.equal(st.corrected,1);
+ assert.equal(st.badges.length,0);
+ assert.equal(st.repeat[0].reason,'Im Team gelöst');
+});
+
+
+function playUI(initial){
+ const script=new (require('node:vm').Script)(require('node:fs').readFileSync(require.resolve('../app.js'),'utf8'));
+ const key='mathLabyrinth.session.v1',store=new Map([[key,JSON.stringify(initial)]]);
+ const handlers={},elements={},button={};
+ let report;
+ const document={
+  addEventListener(k,f){handlers[k]=f;},querySelector(){return button;},
+  querySelectorAll(selector){return selector.startsWith('#answerForm input')?
+   Object.values(elements).filter(e=>/^(work|result)2?$/.test(e.id)):[];},
+  getElementById(id){return elements[id]??={id,value:'',maxLength:2000,panel:{open:false},
+   addEventListener(k,f){this[k]=f;},closest(){return this.panel;},focus(){},
+   setSelectionRange(start,end){this.selected=this.value.slice(start,end);},
+   setAttribute(){},showModal(){this.open=true;},close(){this.open=false;}};}
+ };
+ const render=()=>script.runInNewContext({document,navigator:{clipboard:{writeText(t){report=t;}}},setInterval(){},
+  window:{MazeEngine:E,matchMedia:()=>({matches:false})},
+  localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)}
+ });
+ render();
+ return {elements,render,read:()=>JSON.parse(store.get(key)),report:()=>report,
+  get:document.getElementById,click:(action,value)=>handlers.click({target:{closest:()=>({dataset:{action,value}})}}),
+  submit:()=>handlers.submit({target:{id:'answerForm'},preventDefault(){}})};
+}
+test('team UI inserts hints in the chosen field, protects drafts and resumes after reload',()=>{
+ const s=E.create(cfg({world:'jungle',teamEvery:3,jokers:1}),23,Date.now()-4000);
+ solve(s,true,Date.now()-3000);solve(s,true,Date.now()-2000);
+ const n=E.node(s);
+ Object.assign(n.partner,screenshotTask);
+ const ui=playUI(s),{elements,click,get}=ui;
+ assert.match(elements.app.innerHTML,/Gemeinsam abgeben/);
+ assert.match(elements.app.innerHTML,/atlas-[01]/);
+ assert.doesNotMatch(elements.app.innerHTML,/Medaillen/);
+ get('work').value='eigene Zeile';
+ get('work2').value='240 × 13';
+ click('useHelp');click('hintPart','2');
+ assert.equal(ui.read().jokers,0);
+ elements.insertHelp.click();
+ assert.equal(elements.replaceHelp.hidden,false);
+ assert.equal(elements.work2.value,'240 × 13');
+ elements.keepWork.click();elements.appendHelp.click();
+ assert.equal(elements.work2.value,'240 × 13\n'+screenshotHint);
+ assert.equal(elements.work2.selected,'?');
+ click('help');click('hintPart','2');
+ elements.insertHelp.click();elements.confirmHelp.click();
+ assert.equal(elements.work2.value,screenshotHint);
+ assert.equal(elements.work.value,'eigene Zeile');
+ assert.equal(ui.read().helps.length,1);
+ get('result').value=String(n.task.answer);get('result2').value='3237';
+ click('pause');assert.match(elements.app.innerHTML,/Verschnaufpause/);
+ assert.doesNotMatch(elements.app.innerHTML,/answerForm/);
+ elements.work2.value=elements.result2.value='';
+ ui.render();click('resume');
+ assert.equal(elements.work2.value,screenshotHint);
+ assert.equal(elements.result2.value,'3237');
+ assert.equal(elements.work2.panel.open,true);
+ ui.submit();
+ assert.equal(ui.read().attempts.length,4);
+ assert.equal(ui.read().path.at(-1),'m3');
+ click('finish');
+ assert.match(elements.app.innerHTML,/Die Schatzkammer/);
+ click('copy');
+ assert.match(ui.report(),/Teamaufgaben bearbeitet: 1/);
+ assert.match(ui.report(),/Joker genutzt: 1/);
+ assert.match(ui.report(),/## Schatzkammer/);
+ assert.match(ui.report(),/Ø Zeit/);
+});
+test('all endings show the hidden rewards in the chamber and in the copyable report',()=>{
+ for(const reason of ['time','exit','manual']){
+  const s=E.create(cfg({duration:5,deadEndLength:1}),23,0);
+  solve(s,false,1000);E.back(s,1,2000);
+  solve(s,true,reason==='time'?301000:reason==='exit'?299000:3000);
+  if(reason==='manual')E.finish(s,reason,4000);
+  assert.equal(s.reason,reason);
+  const ui=playUI(s);
+  assert.match(ui.elements.app.innerHTML,/atlas-7/);
+  assert.match(ui.elements.app.innerHTML,/Medaillen <b>1/);
+  ui.click('copy');
+  assert.match(ui.report(),/Medaillen: 1/);
+  assert.match(ui.report(),/Fehlerdetektiv“: 1/);
+  assert.match(ui.report(),/2\. Versuch/);
+ }
 });

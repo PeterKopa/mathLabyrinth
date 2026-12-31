@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const {chromium,webkit}=require('playwright');
 const root=path.resolve(__dirname,'..');
-function startServer(){return new Promise(resolve=>{let server=http.createServer((req,res)=>{let name=decodeURIComponent(new URL(req.url,'http://localhost').pathname);if(name==='/')name='/index.html';let p=path.join(root,name);if(!p.startsWith(root+path.sep)||!fs.existsSync(p)||!fs.statSync(p).isFile()){res.writeHead(404);res.end();return;}const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.jpg':'image/jpeg'};res.setHeader('Content-Type',mime[path.extname(p)]||'application/octet-stream');fs.createReadStream(p).pipe(res);});server.listen(0,'127.0.0.1',()=>resolve(server));});}
+function startServer(){return new Promise(resolve=>{let server=http.createServer((req,res)=>{let name=decodeURIComponent(new URL(req.url,'http://localhost').pathname);if(name==='/')name='/index.html';let p=path.join(root,name);if(!p.startsWith(root+path.sep)||!fs.existsSync(p)||!fs.statSync(p).isFile()){res.writeHead(404);res.end();return;}const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.jpg':'image/jpeg','.webp':'image/webp'};res.setHeader('Content-Type',mime[path.extname(p)]||'application/octet-stream');fs.createReadStream(p).pipe(res);});server.listen(0,'127.0.0.1',()=>resolve(server));});}
 for(const type of [chromium,webkit])test(`${type.name()}: compact UI, delayed wall, history, joker, reload and offline`,{timeout:60000},async()=>{
  let server=await startServer(),browser;try{browser=await type.launch({headless:true});let ctx=await browser.newContext({viewport:{width:1280,height:720}}),page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));await page.goto(`http://127.0.0.1:${server.address().port}/`);await page.locator('[data-action=grade][data-value="3"]').click();await page.getByText('Aufgaben wählen').click();await page.getByText('Spieleinstellungen').click();await page.locator('#duration').selectOption('10');await page.locator('#deadEndLength').selectOption('hard');await page.getByText('Labyrinth betreten').click();assert.equal(await page.locator('#result').count(),1);assert(await page.locator('.toolbar').boundingBox().then(b=>b.y+b.height<=720));const get=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('mathLabyrinth.session.v1')));async function submit(correct){let s=await get(),n=s.nodes[s.path.at(-1)];await page.locator('#result').fill(String(n.task.answer+(correct?0:1)));if(n.task.work)await page.locator('#work').fill(n.task.q);await page.locator('#answerForm button[type=submit]').click();return get();}let s=await submit(false);assert(!s.nodes[s.path.at(-1)].wall);let count=0;while(!s.nodes[s.path.at(-1)].wall){s=await submit(true);assert(++count<=2);}assert(count>=1);await page.locator('.wall-buttons [data-action=history]').click();assert(await page.locator('dialog').isVisible());await page.locator('[data-map=all]').click();
   await page.locator('[data-place="1"]').click();
@@ -342,5 +342,51 @@ for(const type of [chromium,webkit])test(type.name()+': copy, replay the last jo
   assert.equal(saved.jokers,0);
   assert(saved.attempts[0].workCheck.valid);
   assert(await action('help').isDisabled());
+ }finally{await browser?.close();server.close();}
+});
+
+for(const type of [chromium,webkit])test(type.name()+': shared hints, pause and treasury on mobile',async()=>{
+ const server=await startServer();
+ let browser;
+ try{
+  browser=await type.launch({headless:true});
+  const page=await browser.newPage({viewport:{width:375,height:812}});
+  const action=name=>page.locator('[data-action="'+name+'"]');
+  const get=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('mathLabyrinth.session.v1')));
+  const fits=()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
+  await page.goto('http://127.0.0.1:'+server.address().port+'/');
+  await page.locator('#world').selectOption('pyramid');
+  await page.locator('.atlas-2').waitFor();
+  await page.locator('[data-action=grade][data-value="3"]').click();
+  await action('next').click();await action('next').click();
+  await page.locator('#teamEvery').selectOption('3');
+  await action('start').click();
+  for(let i=0;i<2;i++){
+   const s=await get();
+   await page.locator('#result').fill(String(s.nodes[s.path.at(-1)].task.answer));
+   await page.locator('#answerForm button[type=submit]').click();
+  }
+  assert(await fits());
+  const s=await get(),n=s.nodes[s.path.at(-1)];
+  await page.locator('#result').fill(String(n.task.answer));
+  await page.locator('#result2').fill(String(n.partner.answer));
+  await action('help').click();await action('useHelp').click();
+  await action('hintPart').nth(1).click();
+  await page.locator('#insertHelp').click();
+  const work=await page.locator('#work2').inputValue();
+  assert.match(work,/\?/);
+  assert.equal(await page.locator('#work').inputValue(),'');
+  await action('pause').click();await page.reload();
+  await page.locator('#pauseTimer').waitFor();
+  assert.equal(await page.locator('#answerForm').count(),0);
+  await action('resume').click();
+  assert.equal(await page.locator('#work2').inputValue(),work);
+  await page.locator('#answerForm button[type=submit]').click();
+  assert.equal((await get()).path.at(-1),'m3');
+  assert.equal((await get()).jokers,2);
+  await action('confirmEnd').click();await action('finish').click();
+  assert(await page.locator('.atlas-7').isVisible());
+  assert.match(await page.locator('.treasure').innerText(),/Medaillen/);
+  assert(await fits());
  }finally{await browser?.close();server.close();}
 });

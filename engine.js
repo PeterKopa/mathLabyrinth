@@ -13,7 +13,7 @@ const DEAD_ENDS={
  hard:{label:'Schwer',min:1,max:2},
  veryHard:{label:'Sehr schwer',min:0,max:3}
 };
-const DEFAULT={grade:5,weights:{...PRESETS[5]},addDigits:3,subDigits:2,mulMode:'both',divMode:'small',divRest:'none',jokers:3,players:2,playerShare:50,duration:40,deadEndLength:'medium',avatars:['🐼','🧙']};
+const DEFAULT={world:'mist',teamEvery:5,grade:5,weights:{...PRESETS[5]},addDigits:3,subDigits:2,mulMode:'both',divMode:'small',divRest:'none',jokers:3,players:2,playerShare:50,duration:40,deadEndLength:'medium',avatars:['🐼','🧙']};
 function deadEndRange(key=DEFAULT.deadEndLength){
  if(Object.prototype.hasOwnProperty.call(DEAD_ENDS,key)&&typeof key==='string')return DEAD_ENDS[key];
  // Previously saved rounds keep their original distances.
@@ -50,6 +50,7 @@ function applyGrade(c){
 }
 function validate(c){
  if(!c||![3,4,5].includes(c.grade)) throw Error('Bitte eine Klassenstufe wählen.');
+ if(!Object.hasOwn(WORLDS,c.world??'mist')||![0,3,5,8].includes(c.teamEvery??0))throw Error('Bitte prüft Labyrinth und Teamaufgaben.');
  if(!c.weights||typesFor(c.grade).some(k=>!Number.isInteger(c.weights[k])||c.weights[k]<0||c.weights[k]>100))throw Error('Wählt Werte von 0 bis 100.');
  if(!totalWeight(gradeWeights(c.grade,c.weights)))throw Error('Wählt mindestens eine Rechenart.');
  if(!['none','with'].includes(c.divRest??'none')||![2,3].includes(c.addDigits)||![2,3].includes(c.subDigits)||!['small','large','both'].includes(c.mulMode)||!['small','large','both'].includes(c.divMode))throw Error('Bitte gültige Zahlenbereiche wählen.');
@@ -154,12 +155,94 @@ function enterBranch(s,n,id){
   s.nodes[child]={id:child,title:'Steinmauer',art:4,wall:true};
  }
 }
-function deadline(s){return s.startedAt+s.config.duration*60000;}
+const WORLDS={
+ mist:{title:'Nebellabyrinth'},
+ jungle:{title:'Dschungel',places:['Lianentor','Wasserfall','Tempelstufen','Hängebrücke','Orchideengarten','Flussschlucht'],
+  story:['Zwischen den Lianen führen Stufen hinauf.','Unter der Brücke rauscht der Fluss.']},
+ pyramid:{title:'Pyramide',places:['Pyramidentor','Sonnenhalle','Palmenoase','Goldene Säulen','Wüstenpfad','Spiegelkammer'],
+  story:['Spuren im Sand führen zur Pyramide.','Das Licht der Sonnenscheibe wandert über die Säulen.']},
+ forest:{title:'Zauberwald',places:['Baumhaus','Kristallsee','Glühwürmchenpfad','Mondbogen','Eulenbaum','Pilzlichtung'],
+  story:['Glühwürmchen tanzen vor der Tür im Baum.','Im Wasser leuchten blaue Kristalle.']}
+};
+const PAUSE_MS=300000;
+function pausedFor(s,now){
+ return s.pausedAt==null?0:Math.min(PAUSE_MS,Math.max(0,now-s.pausedAt));
+}
+function pause(s,now=Date.now()){
+ if(s.pausedAt!=null||s.endedAt!==null||s.finalTaskId||now>=deadline(s))return false;
+ s.pausedAt=now;
+ return true;
+}
+function resume(s,now=Date.now()){
+ if(s.pausedAt==null)return;
+ const length=pausedFor(s,now);
+ s.pausedMs=(s.pausedMs||0)+length;
+ if(Number.isFinite(s.taskSince))s.taskSince+=length;
+ s.pausedAt=null;
+}
+function pauseLeft(s,now=Date.now()){
+ return s.pausedAt==null?0:Math.ceil((PAUSE_MS-pausedFor(s,now))/1000);
+}
+function activeMs(s,now){
+ return Math.max(0,now-s.startedAt-(s.pausedMs||0)-pausedFor(s,now));
+}
+function partnerTask(s,n){
+ const r=rnd(s.seed+Math.imul(s.visited.length,45691));
+ // Keep both halves in the same number range even when the mix allows both.
+ const options={...s.config};
+ if(n.task.type==='mul'||n.task.type==='div')options[n.task.type+'Mode']=n.task.kind.split('-')[1];
+ for(let k=0;k<32;k++){
+  const t=task(n.task.type,n.task.level,options,r);
+  if(t.q!==n.task.q&&(t.answer!==n.task.answer||k>15))return t;
+ }
+ // The two boundary samples differ in every supported exercise family.
+ const low=task(n.task.type,n.task.level,options,()=>0);
+ return low.q!==n.task.q?low:task(n.task.type,n.task.level,options,()=>.99999);
+}
+function attemptKey(a){return a.part===2?a.id+'-2':a.id;}
+function rewardLevel(t){
+ return Math.min(5,Math.max(1,t.level||1)+(t.work?1:0));
+}
+function refillChance(t){
+ return [0,.05,.10,.18,.28,.40][rewardLevel(t)];
+}
+function medalChance(t,attempt){
+ return [0,.15,.25,.40,.60,.80][rewardLevel(t)]/2**(attempt-1);
+}
+function award(s,n,attempts){
+ if(!attempts.every(a=>a.ok))return;
+ const previous=s.attempts.filter(a=>a.id===n.id&&a.part!==2);
+ if(previous.some(a=>a.stationOK??a.ok))return;
+ const attempt=previous.length+1;
+ const roll=rnd(s.seed+Math.imul(s.visited.indexOf(n.id)+1,168601))();
+ if(roll>=medalChance(n.task,attempt))return;
+ s.medals??=[];
+ s.medals.push({id:n.id,title:n.title,task:attempts.map(a=>a.task).join(' · '),attempt,
+  player:n.partner?null:attempts[0].player,level:n.task.level});
+}
+function collect(s,n,attempts,first){
+ s.foundNow=false;
+ if(!first||!s.config.jokers)return;
+ const count=Object.keys(s.assigned).length;
+ // Delay a surprise so the new station cannot reveal the last verdict.
+ if(s.findAt!=null&&count>=s.findAt){
+  s.findAt=null;
+  if(s.jokers<s.config.jokers){
+   s.jokers++;
+   s.found=(s.found||0)+1;
+   s.foundNow=true;
+  }
+ }
+ if(s.findAt!=null||s.jokers>=s.config.jokers||!attempts.every(a=>a.ok&&!a.helped))return;
+ const roll=rnd(s.seed+Math.imul(count,83681));
+ if(roll()<refillChance(n.task))s.findAt=count+int(roll,2,4);
+}
+function deadline(s){return s.startedAt+(s.pausedMs||0)+s.config.duration*60000;}
 function exitWindow(s){
  // Estimate one typical turn, capped at 10% of the round and 90 seconds.
- const recent=s.attempts.slice(-6);
- const times=recent.map((a,i)=>a.at-(i?recent[i-1].at:s.startedAt));
- if(s.attempts.length>6)times.shift();
+ const recent=s.attempts.filter(a=>a.part!==2).slice(-6);
+ const times=recent.map((a,i)=>a.elapsedMs??(a.at-(i?recent[i-1].at:s.startedAt)));
+ if(s.attempts.length>6&&!Number.isFinite(recent[0].elapsedMs))times.shift();
  times.sort((a,b)=>a-b);
  const typical=times.length?times[Math.floor(times.length/2)]:30000;
  return Math.min(90000,s.config.duration*6000,Math.max(12000,typical*1.25));
@@ -174,11 +257,13 @@ function prepareNext(s,n,next,now){
  }
  const dest=s.nodes[next];
  if(!dest.task)return;
- const elapsed=Math.max(0,now-s.startedAt);
+ const elapsed=activeMs(s,now);
  const level=next.startsWith('m')?Math.min(5,1+Math.floor(5*elapsed/(s.config.duration*60000))):Math.max(1,n.task.level-1);
  dest.task=task(availableType(s,dest),level,s.config,rnd(s.seed+Math.imul(s.visited.length,7919)));
  // Both paths share the same places so the scenery cannot reveal a mistake.
- const scenes=SCENES.concat(SIDE).filter(([title])=>title!==n.title.split(' · ')[0]);
+ const places=WORLDS[s.config.world]?.places;
+ const pool=places?places.map((name,i)=>[name,i%2]):SCENES.concat(SIDE);
+ const scenes=pool.filter(([title])=>title!==n.title.split(' · ')[0]);
  const scene=scenes[int(rnd(s.seed+s.visited.length*104729),0,scenes.length-1)];
  dest.title=scene[0];dest.art=scene[1];
  const count=s.visited.filter(id=>s.nodes[id].title.split(' · ')[0]===dest.title).length;
@@ -196,8 +281,8 @@ function canReplace(s){
  const n=node(s);
  return !s.finalTaskId&&!!n.task&&!s.attempts.some(a=>a.id===n.id)&&!s.helps.some(h=>h.id===n.id||h.target===n.id);
 }
-function changeRange(s,settings,replaceCurrent=false){
- if(s.endedAt!==null)throw Error('Diese Runde ist beendet.');
+function changeRange(s,settings,replaceCurrent=false,now=Date.now()){
+ if(s.pausedAt!=null||s.endedAt!==null)throw Error('Die Runde ist nicht aktiv.');
  if(s.finalTaskId)throw Error('Die letzte Aufgabe bleibt erhalten.');
  const c={...s.config};
  for(const k of rangeKeys)if(settings[k]!==undefined)c[k]=settings[k];
@@ -216,10 +301,15 @@ function changeRange(s,settings,replaceCurrent=false){
    if(!visited.has(id)&&s.nodes[id]?.task)s.nodes[id].task=task(type,1,c,rnd(s.seed+i*7919));
   }
  }
+ if(replace)s.taskSince=now;
  if(replace)n.task=task(availableType(s,n),n.task.level,c,rnd(s.seed+Math.imul(s.visited.length,7919)));
+ if(replace&&n.partner)n.partner=partnerTask(s,n);
  return !!replace;
 }
-function create(config,seed=Date.now(),now=Date.now()){let c=JSON.parse(JSON.stringify(config));validate(c);applyGrade(c);c.weights=gradeWeights(c.grade,c.weights);let b=build(c,seed,0,true);return {version:1,config:c,...b,path:['m0'],visited:['m0'],edges:[],assigned:{m0:scheduledPlayer(c,0)},attempts:[],helps:[],jokers:c.jokers,returns:0,returnSteps:0,walls:[],startedAt:now,endedAt:null,reason:null,lastDirection:null};}
+function create(config,seed=Date.now(),now=Date.now()){let c=JSON.parse(JSON.stringify(config));validate(c);applyGrade(c);c.weights=gradeWeights(c.grade,c.weights);let b=build(c,seed,0,true);
+ const start=WORLDS[c.world]?.places?.[0];
+ if(start)Object.assign(b.nodes.m0,{title:start,art:0});
+ return {version:1,config:c,...b,path:['m0'],visited:['m0'],edges:[],assigned:{m0:scheduledPlayer(c,0)},attempts:[],helps:[],jokers:c.jokers,returns:0,returnSteps:0,walls:[],startedAt:now,taskSince:now,endedAt:null,reason:null,lastDirection:null};}
 function node(s){return s.nodes[s.path.at(-1)];}
 // Round the cumulative target, so short runs stay within half a task of
 // the requested share. Retries and voluntary swaps never consume a turn.
@@ -230,10 +320,16 @@ function scheduledPlayer(config,index){
 }
 function assign(s,id){
  if(!s.nodes[id].task||id in s.assigned)return;
- s.assigned[id]=scheduledPlayer(s.config,Object.keys(s.assigned).length);
+ const count=Object.keys(s.assigned).length;
+ if(s.config.players===2&&s.config.teamEvery&&(count+1)%s.config.teamEvery===0){
+  s.nodes[id].partner=partnerTask(s,s.nodes[id]);
+  s.assigned[id]=0;
+  s.teamCount=(s.teamCount||0)+1;
+ }else s.assigned[id]=scheduledPlayer(s.config,count-(s.teamCount||0));
 }
-function remaining(s,now=Date.now()){return Math.max(0,Math.ceil((s.config.duration*60000-( (s.endedAt??now)-s.startedAt))/1000));}
+function remaining(s,now=Date.now()){return Math.max(0,Math.ceil((s.config.duration*60000-activeMs(s,s.endedAt??now))/1000));}
 function finish(s,reason,now=Date.now()){
+ resume(s,now);
  if(s.endedAt===null){
   // Count the time actually spent finishing a task. A delayed clock tick
   // at a wall, on the other hand, should not add idle time to the report.
@@ -243,27 +339,45 @@ function finish(s,reason,now=Date.now()){
  return s;
 }
 function checkTime(s,now=Date.now()){
+ if(pauseLeft(s,now))return s;
+ resume(s,now);
  if(s.endedAt!==null||s.finalTaskId||now<deadline(s))return s;
  const n=node(s);
  if(n.task&&!exploredEnds(s).has(n.id))s.finalTaskId=n.id;
  else finish(s,'time',now);
  return s;
 }
-function answer(s,value,player,work='',now=Date.now(),rest){
- checkTime(s,now);let n=node(s);if(s.endedAt!==null||!n.task||exploredEnds(s).has(n.id))throw Error('An diesem Ort gibt es keine offene Aufgabe.');
+function makeAttempt(s,n,t,part,input,now){
+ const {value,player,work='',rest}=input;
  const whole=v=>/^\d+$/.test(String(v).trim())&&Number.isSafeInteger(Number(v));
  if(!whole(value))throw Error('Bitte eine ganze Zahl eingeben.');
- const withRest=n.task.remainder!==undefined;
+ const withRest=t.remainder!==undefined;
  if(withRest&&!whole(rest))throw Error('Tragt auch den Rest ein.');
- const assigned=s.assigned[n.id];if(!Number.isInteger(player)||player<0||player>=s.config.players)throw Error('Ungültiger Spieler.');
- const result=Number(value),workCheck=MathSteps.reviewWork(n.task,work,result,withRest?Number(rest):undefined);
- const entered=withRest?`${result} Rest ${Number(rest)}`:result;
- const expected=withRest?`${n.task.answer} Rest ${n.task.remainder}`:n.task.answer;
- const ok=entered===expected;
- const attempt={id:n.id,title:n.title,task:n.task.q,type:n.task.type,kind:n.task.kind,expected,value:entered,ok,workCheck,assigned,player,work:String(work).trim()?String(work):'',at:now,helped:s.helps.some(h=>h.id===n.id||h.target===n.id)};
+ const assigned=part?part-1:s.assigned[n.id];
+ if(!Number.isInteger(player)||player<0||player>=s.config.players||part&&player!==assigned)throw Error('Ungültiger Spieler.');
+ const result=Number(value),workCheck=MathSteps.reviewWork(t,work,result,withRest?Number(rest):undefined);
+ const entered=withRest?result+' Rest '+Number(rest):result;
+ const expected=withRest?t.answer+' Rest '+t.remainder:t.answer;
+ const elapsedMs=Number.isFinite(s.taskSince)&&now>=s.taskSince?now-s.taskSince:null;
+ return {elapsedMs,part,id:n.id,title:n.title,task:t.q,type:t.type,kind:t.kind,expected,value:entered,ok:entered===expected,
+  workCheck,assigned,player,work:String(work).trim()?String(work):'',at:now,helped:s.helps.some(h=>h.id===n.id||h.target===n.id)};
+}
+function answer(s,value,player,work='',now=Date.now(),rest,partner){
+ checkTime(s,now);
+ const n=node(s);
+ if(s.pausedAt!=null||s.endedAt!==null||!n.task||exploredEnds(s).has(n.id))throw Error('An diesem Ort gibt es keine offene Aufgabe.');
+ const attempts=[makeAttempt(s,n,n.task,n.partner?1:0,{value,player,work,rest},now)];
+ if(n.partner){
+  if(!partner)throw Error('Tragt beide Antworten ein.');
+  attempts.push(makeAttempt(s,n,n.partner,2,{...partner,player:1},now));
+ }
+ const first=!s.attempts.some(a=>a.id===n.id);
+ const ok=attempts.every(a=>a.ok);
+ for(const a of attempts)a.stationOK=ok;
+ award(s,n,attempts);
  // The last submission is graded normally, without opening another location.
  if(s.finalTaskId){
-  s.attempts.push(attempt);
+  s.attempts.push(...attempts);
   return finish(s,'time',now);
  }
  const hasOpenMistake=ok&&!!openMistake(s);
@@ -280,19 +394,23 @@ function answer(s,value,player,work='',now=Date.now(),rest){
    next='exit';n.yes=next;
   }
  prepareNext(s,n,next,now);
- s.attempts.push(attempt);
- s.path.push(next);if(!s.visited.includes(next))s.visited.push(next);if(!s.edges.some(e=>e.from===n.id&&e.to===next))s.edges.push({from:n.id,to:next,dir});assign(s,next);s.lastDirection=dir;
+ collect(s,n,attempts,first);
+ s.attempts.push(...attempts);
+ s.path.push(next);if(!s.visited.includes(next))s.visited.push(next);if(!s.edges.some(e=>e.from===n.id&&e.to===next))s.edges.push({from:n.id,to:next,dir});assign(s,next);s.lastDirection=dir;s.taskSince=now;
  if(node(s).wall)s.walls.push(next);if(node(s).exit)finish(s,'exit',now);return s;
 }
-function back(s,steps=1){if(s.endedAt!==null||s.finalTaskId)return s;let n=Math.min(Math.max(0,Math.trunc(steps)),s.path.length-1);if(n){s.path.splice(-n);s.returns++;s.returnSteps+=n;s.lastDirection=null;}return s;}
-function jump(s,id){let i=s.path.lastIndexOf(id);if(i<0)throw Error('Dieser Ort liegt nicht auf eurem aktuellen Weg.');return back(s,s.path.length-1-i);}
+function back(s,steps=1,now=Date.now()){if(s.pausedAt!=null||s.endedAt!==null||s.finalTaskId)return s;let n=Math.min(Math.max(0,Math.trunc(steps)),s.path.length-1);if(n){s.path.splice(-n);s.foundNow=false;s.taskSince=now;s.returns++;s.returnSteps+=n;s.lastDirection=null;}return s;}
+function jump(s,id,now=Date.now()){let i=s.path.lastIndexOf(id);if(i<0)throw Error('Dieser Ort liegt nicht auf eurem aktuellen Weg.');return back(s,s.path.length-1-i,now);}
 // These helpers use only the travelled path and the player's own journal.
 // Never use the correct answer or unvisited exits to suggest where to return.
 function journal(s){
  const byId=new Map();
  for(const a of s.attempts){
-  if(!byId.has(a.id))byId.set(a.id,{id:a.id,title:a.title,task:a.task,visits:[]});
-  byId.get(a.id).visits.push({player:a.player,value:a.value,work:a.work});
+  if(!byId.has(a.id))byId.set(a.id,{id:a.id,title:a.title,task:a.part?'Teamaufgabe':a.task,visits:[]});
+  const visits=byId.get(a.id).visits;
+  const visit={player:a.player,value:a.value,work:a.work};
+  if(a.part===2)visits.at(-1).partner={...visit,task:a.task};
+  else visits.push(visit);
  }
  const route=[],archive=[];
  for(const [index,id] of s.path.entries()){
@@ -327,7 +445,7 @@ function exploredEnds(s){
 // superseded, abandoned branches and the task currently being edited.
 function openMistake(s){
  const latest=new Map();
- for(const a of s.attempts)latest.set(a.id,a);
+ for(const a of s.attempts)if(a.part!==2||latest.get(a.id)?.ok)latest.set(a.id,a);
  for(const id of s.path.slice(0,-1)){
   const a=latest.get(id);
   if(a&&!a.ok)return a;
@@ -339,12 +457,12 @@ function detour(s){
  if(!a)return null;
  return {id:a.id,title:a.title,task:a.task,value:a.value,work:a.work};
 }
-// Re-evaluate only unrecognized notes from earlier saves. Leave both the
+// Re-evaluate previously accepted and unrecognized notes. Leave both the
 // travelled route and the original submission unchanged.
 function refreshWorkChecks(s){
  for(const a of s.attempts){
-  if(a.workCheck?.issue!=='format'||!a.work)continue;
-  const task=s.nodes[a.id]?.task;
+  if(!a.work||(!a.workCheck?.valid&&a.workCheck?.issue!=='format'))continue;
+  const task=a.part===2?s.nodes[a.id]?.partner:s.nodes[a.id]?.task;
   if(!task||task.q!==a.task)continue;
   const [value,rest]=String(a.value).split(' Rest ').map(Number);
   a.workCheck=MathSteps.reviewWork(task,a.work,value,rest);
@@ -357,7 +475,7 @@ function helpStatus(s,mode='math'){
  const type=wall?'detour':mode==='math'?'math':'orientation';
  const target=wall?openMistake(s)?.id:n.id;
  const unlocked=!!target&&s.helps.some(h=>h.mode===type&&(h.target??h.id)===target);
- const available=s.endedAt===null&&!!target&&(unlocked||s.jokers>0);
+ const available=s.pausedAt==null&&s.endedAt===null&&!!target&&(unlocked||s.jokers>0);
  return {type,target,unlocked,available};
 }
 function help(s,mode='math',now=Date.now()){
@@ -369,6 +487,7 @@ function help(s,mode='math',now=Date.now()){
   result={type,...detour(s)};
  }else if(type==='math'){
   result={type,lines:MathSteps.steps(n.task)};
+  if(n.partner)result.partnerLines=MathSteps.steps(n.partner);
  }else{
   result={type,lines:['Öffne das Wegbuch und prüfe die letzten Abzweigungen.']};
  }
@@ -381,6 +500,66 @@ function help(s,mode='math',now=Date.now()){
 // Old saves may have taken a detour for work alone. Keep the route intact,
 // but grade the numeric answers consistently in all summaries.
 function isCorrect(a){return a.value===a.expected;}
-function stats(s){let first=new Map(),corrected=new Set();for(let a of s.attempts){if(!first.has(a.id))first.set(a.id,a);else if(!isCorrect(first.get(a.id))&&isCorrect(a))corrected.add(a.id);}let per=[0,1].slice(0,s.config.players).map(p=>{let attempts=s.attempts.filter(a=>a.player===p),fst=[...first.values()].filter(a=>a.player===p);return {player:p,total:attempts.length,right:attempts.filter(isCorrect).length,first:fst.length,firstRight:fst.filter(isCorrect).length};});return {attempts:s.attempts.length,right:s.attempts.filter(isCorrect).length,first:first.size,firstRight:[...first.values()].filter(isCorrect).length,corrected:corrected.size,per,walls:s.walls.length,uniqueWalls:new Set(s.walls).size,returns:s.returns,returnSteps:s.returnSteps,jokers:s.config.jokers-s.jokers,takeovers:s.attempts.filter(a=>a.assigned!==a.player).length,seconds:Math.max(0,Math.floor(((s.endedAt??Date.now())-s.startedAt)/1000))};}
-const api={applyGrade,typesFor,gradeWeights,compatibleWeights,percentages,TYPES,LABEL,PRESETS,DEFAULT,DEAD_ENDS,deadEndRange,validate,rnd,task,build,create,node,remaining,finish,checkTime,answer,back,jump,journal,returnOptions,knownWall,exploredEnds,refreshWorkChecks,helpStatus,help,stats,isCorrect,exitWindow,changeRange,canReplace,openMistake,detour}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MazeEngine=api;
+function stats(s){
+ // One record per task keeps a successful retry from inflating the
+ // first-try rate. Credit it to the player who actually solved it.
+ const tasks=new Map();
+ for(const a of s.attempts){
+  const key=attemptKey(a);
+  if(!tasks.has(key))tasks.set(key,{first:a,solved:null,changed:false});
+  const t=tasks.get(key);
+  if(!t.solved){
+   if(t.first.player!==a.player)t.changed=true;
+   if(isCorrect(a))t.solved=a;
+  }
+ }
+ const records=[...tasks.values()];
+ const corrections=records.filter(t=>t.solved&&t.first!==t.solved);
+ const firsts=records.map(t=>t.first);
+ const firstByPlayer=player=>firsts.filter(a=>a.player===player);
+ const helpers=s.helps.map(h=>{
+  const id=h.target??h.id;
+  return {type:tasks.get(id)?.first.type??s.nodes[id]?.task?.type};
+ });
+ function breakdown(first,includeJokers){
+  const rows=[];
+  for(const type of TYPES){
+   const entries=first.filter(a=>a.type===type);
+   const jokers=includeJokers?helpers.filter(h=>h.type===type).length:0;
+   if(!entries.length&&!jokers)continue;
+   const times=entries.map(a=>a.elapsedMs).filter(Number.isFinite);
+   rows.push({type,first:entries.length,firstRight:entries.filter(isCorrect).length,jokers,
+    timed:times.length,averageMs:times.length?times.reduce((x,y)=>x+y,0)/times.length:null});
+  }
+  return rows;
+ }
+ function learning(player){
+  const byPlayer=a=>player===undefined||a.player===player;
+  const solved=records.filter(t=>t.solved&&byPlayer(t.solved));
+  return {
+   independent:solved.filter(t=>t.first===t.solved&&!t.first.helped&&t.first.assigned===t.first.player).length,
+   withHelp:solved.filter(t=>t.solved.helped).length,
+   selfCorrected:solved.filter(t=>t.first!==t.solved&&!t.changed&&!t.solved.helped).length,
+   takeovers:s.attempts.filter(a=>byPlayer(a)&&a.assigned!==a.player).length
+  };
+ }
+ const per=Array.from({length:s.config.players},(_,player)=>{
+  const attempts=s.attempts.filter(a=>a.player===player),first=firstByPlayer(player);
+  return {player,total:attempts.length,right:attempts.filter(isCorrect).length,
+   first:first.length,firstRight:first.filter(isCorrect).length,byType:breakdown(first,false),...learning(player)};
+ });
+ const repeat=[];
+ for(const {first,solved,changed} of records){
+  const reason=!solved?'Noch offen':changed?'Im Team gelöst':solved.helped?'Mit Joker gelöst':null;
+  if(reason)repeat.push({task:first.task,player:first.player,reason});
+ }
+ return {attempts:s.attempts.length,right:s.attempts.filter(isCorrect).length,
+  first:firsts.length,firstRight:firsts.filter(isCorrect).length,corrected:corrections.length,
+  ...learning(),per,byType:breakdown(firsts,true),repeat,
+  walls:s.walls.length,uniqueWalls:new Set(s.walls).size,returns:s.returns,returnSteps:s.returnSteps,
+  medals:s.medals??[],jokers:s.helps.length,found:s.found||0,team:firsts.filter(a=>a.part===1).length,
+  badges:corrections.filter(t=>!t.changed&&!t.solved.helped).map(t=>({player:t.solved.player,task:t.first.task})),
+  seconds:Math.floor(activeMs(s,s.endedAt??Date.now())/1000)};
+}
+const api={pause,pauseLeft,resume,medalChance,refillChance,attemptKey,WORLDS,applyGrade,typesFor,gradeWeights,compatibleWeights,percentages,TYPES,LABEL,PRESETS,DEFAULT,DEAD_ENDS,deadEndRange,validate,rnd,task,build,create,node,remaining,finish,checkTime,answer,back,jump,journal,returnOptions,knownWall,exploredEnds,refreshWorkChecks,helpStatus,help,stats,isCorrect,exitWindow,changeRange,canReplace,openMistake,detour}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MazeEngine=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

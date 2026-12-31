@@ -3,12 +3,16 @@
 'use strict';
 const invalid=()=>{throw new SyntaxError('Bitte schreibe Rechnungen wie 24 × 10 = 240. Nutze eine Zeile pro Schritt.');};
 function evaluate(input){return evaluateExpression(notation(input));}
-function evaluateExpression(text){
+function evaluateExpression(text,trace){
  if(/[^0-9+*\-/:^()\s]/.test(text))invalid();
  const tokens=text.match(/\d+|[^\s]/g)||[];
  if(tokens.length>100)invalid();
  let i=0,ops=0;
  function safe(n){if(!Number.isSafeInteger(n)||n<0||n>1e9)invalid();return n;}
+ function record(op,x,y,value){
+  trace?.push({op,x,y,value});
+  return safe(value);
+ }
  function atom(){
   const item=tokens[i++];
   if(item==='('){const v=sum();if(tokens[i++]!==')')invalid();return v;}
@@ -17,14 +21,14 @@ function evaluateExpression(text){
  }
  function power(){
   let v=atom();
-  if(tokens[i]==='^'){i++;ops++;const e=atom();if(e>12)invalid();v=safe(v**e);}
+  if(tokens[i]==='^'){i++;ops++;const e=atom();if(e>12)invalid();v=record('^',v,e,v**e);}
   return v;
  }
  function product(){
   let v=power();
   while(['*',':','/'].includes(tokens[i])){
    const op=tokens[i++];ops++;const w=power();
-   v=safe(op==='*'?v*w:v/w);
+   v=record(op==='*'?'*':'/',v,w,op==='*'?v*w:v/w);
   }
   return v;
  }
@@ -32,7 +36,7 @@ function evaluateExpression(text){
   let v=product();
   while(['+','-'].includes(tokens[i])){
    const op=tokens[i++];ops++;const w=product();
-   v=safe(op==='+'?v+w:v-w);
+   v=record(op,v,w,op==='+'?v+w:v-w);
   }
   return v;
  }
@@ -201,11 +205,66 @@ function division(lines,start,errors){
   match(i++,current);
  }
 }
+// Only certify strategies that link the calculation to the task. An
+// unfamiliar but arithmetically sound method is a question, not an error.
+function taskIssue(task,result,rest,trace){
+ const q=notation(task.q);
+ const [a,b]=q.match(/\d+/g).map(Number);
+ const target=[];
+ const expected=task.type==='div'?Math.floor(a/b):evaluateExpression(q,target).value;
+ const pair=(x,y,u,v)=>x===u&&y===v||x===v&&y===u;
+ if(expected!==result||task.type==='div'&&(rest??a%b)!==a%b)return 'unrelated';
+
+ // Follow addition and subtraction in parts, including compensation and
+ // counting up from the subtrahend. Never use an answer + 0 as evidence.
+ const reached=new Set(task.type==='add'?[a,b]:[a]);
+ const powers=new Set([a]);
+ if(task.type==='pow')for(let i=2;i<b;i++)powers.add(a**i);
+ const root=target.at(-1),partialSums=new Set();
+ for(const {op,x,y,value} of trace){
+  if(task.type==='div'){
+   if(op==='/'&&x===a&&y===b)return null;
+   if(op==='*'&&pair(x,y,b,result)&&value+(rest??0)===a)return null;
+   if((op==='+'||op==='-')&&value===result&&x>0&&y>0&&
+      trace.some(t=>t.op==='/'&&t.y===b&&(t.value===x||t.value===y)))return null;
+   continue;
+  }
+  if(root&&op===root.op&&(x===root.x&&y===root.y||
+    (op==='*'||op==='+')&&pair(x,y,root.x,root.y)))return null;
+  if(task.type==='add'||task.type==='sub'){
+   if(op==='+'&&task.type==='sub'&&pair(x,y,b,result)&&value===a)return null;
+   if(op==='-'&&task.type==='add'&&x===expected&&pair(y,value,a,b))return null;
+   if(op==='+'||op==='-'){
+    if(x&&y&&(reached.has(x)||op==='+'&&reached.has(y)))reached.add(value);
+    if(value===result&&reached.has(value)&&x&&y)return null;
+   }
+   continue;
+  }
+  if(task.type==='pow'&&value===result&&op==='*'&&powers.has(x)&&powers.has(y))return null;
+  if(task.type==='mul'){
+   // A partial product can itself be added in stages (120 + 20 + 1).
+   const partial=n=>partialSums.has(n)||[a,b].some(f=>f>1&&n%f===0&&n!==result);
+   if((op==='+'||op==='-')&&x>0&&y>0&&(partial(x)||op==='+'&&partial(y))){
+    if(value===result)return null;
+    partialSums.add(value);
+   }
+   if(value===result&&op==='*'&&x>1&&y>1&&[a,b].some(f=>f%x===0||f%y===0))return null;
+  }
+ }
+ if(task.type==='sub'){
+  let from=b;
+  for(const {op,x,y,value} of trace){
+   if(op==='+'&&x===from&&y>0)from=value;
+   if(from===a&&trace.some(t=>t.op==='+'&&t.value===result&&t.x&&t.y))return null;
+  }
+ }
+ return 'unrelated';
+}
 function checkWork(task,work,result,rest=task.remainder){
  const raw=String(work);
  if(!raw.trim()&&!task.work)return null;
  if(!raw.trim()||raw.length>2000)invalid();
- const lines=schoolLines(raw,task),rows=[],errors=[];
+ const lines=schoolLines(raw,task),rows=[],errors=[],trace=[];
  let last,remainder,probeOnly;
  for(let i=0;i<lines.length;i++){
   const entry=lines[i];
@@ -214,6 +273,8 @@ function checkWork(task,work,result,rest=task.remainder){
   if(task.type==='div'&&i===0&&lines.length>1&&/^\d+\s*[:/]\s*\d+\s*=?$/.test(line)&&task.remainder!==undefined)continue;
   const div=division(lines,i,errors);
   if(div){
+   const [x,y]=line.match(/\d+/g).map(Number);
+   trace.push({op:'/',x,y,value:div.value});
    last=div.value;remainder=div.remainder;
    rows.push(last);i=div.end;continue;
   }
@@ -227,6 +288,7 @@ function checkWork(task,work,result,rest=task.remainder){
    // A labelled total can follow two partial products without an
    // explicit addition. A missing link alone is not an arithmetic error.
    if(value!==last&&rows.length>1&&rows.reduce((sum,n)=>sum+n,0)===value){
+    evaluateExpression(rows.join('+'),trace);
     last=value;
     rows.push(value);
    }
@@ -245,7 +307,7 @@ function checkWork(task,work,result,rest=task.remainder){
    if(digits(lines[i+1].text)&&!/^[-+]\s*\d+/.test(lines[i+2]?.text))line+=lines[++i].text;
    else line=line.slice(0,-1);
   }
-  const parts=line.split('=').map(evaluateExpression);
+  const parts=line.split('=').map(part=>evaluateExpression(part,trace));
   if(!parts.some(p=>p.ops)&&!continuation)invalid();
   const value=parts[0].value;
   if(parts.some(p=>p.value!==value))errors.push(lines[i].number);
@@ -259,6 +321,13 @@ function checkWork(task,work,result,rest=task.remainder){
   :(last===result||inverse(last))&&(remainder===undefined||remainder===(rest??(task.type==='div'?a%b:0)));
  if(lines.at(-1).placeholder&&!errors.length)return {valid:false,issue:'unfinished'};
  const check={valid:!errors.length&&consistent,errors,consistent};
+ const tail=trace.at(-1);
+ if(!errors.length&&task.type==='pow'&&last===a*b&&last!==a**b&&tail?.op==='*'&&
+    (tail.x===a&&tail.y===b||tail.x===b&&tail.y===a))return {...check,issue:'power'};
+ if(check.valid){
+  const issue=taskIssue(task,result,rest,trace);
+  if(issue)return {...check,valid:false,issue};
+ }
  if(task.type==='mul'&&!consistent&&!errors.length&&rows.length>1&&rows.reduce((sum,value)=>sum+value,0)===result)
   check.issue='sum';
  return check;

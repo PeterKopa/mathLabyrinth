@@ -28,13 +28,18 @@ if(state){
  state.config.weights={...config.weights};
  E.refreshWorkChecks(state);
 }
-let step=0,mode=state?(state.endedAt!==null?'end':'play'):'setup',takeover=false;
+let step=0,mode=state?(state.endedAt!==null?'end':state.pausedAt!=null?'pause':'play'):'setup',takeover=false;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
 const person=(p,c=state?.config??config)=>`${c.avatars[p]} Spieler ${p+1}`;
 const jewels=()=>Array.from({length:state.config.jokers},(_,i)=>i<state.jokers?'💎':'◇').join(' ')||'0';
 const persist=()=>save(STORAGE,state);
-function scene(n,c,cls=''){return `<div class="scene s${n.art} ${cls}" role="img" aria-label="${esc(n.title)}"><div class="scene-title">${esc(n.title)}</div><div class="scene-heroes" aria-label="Spielfiguren">${c.avatars.slice(0,c.players).map(a=>`<span>${esc(a)}</span>`).join('')}</div></div>`;}
+function scene(n,c,cls=''){
+ const index=['jungle','pyramid','forest'].indexOf(c.world);
+ const tile=n.treasure?7:n.wall&&index>=0?6:index>=0?index*2+n.art%2:-1;
+ const art=tile<0?'s'+n.art:'atlas atlas-'+tile;
+ return `<div class="scene ${art} ${cls}" role="img" aria-label="${esc(n.title)}"><div class="scene-title">${esc(n.title)}</div><div class="scene-heroes" aria-label="Spielfiguren">${c.avatars.slice(0,c.players).map(a=>`<span>${esc(a)}</span>`).join('')}</div></div>`;
+}
 let clearMap;
 function removeMap(){
  clearMap?.();clearMap=null;
@@ -69,16 +74,16 @@ function options(values,sel){return values.map(([v,t])=>`<option value="${esc(v)
 function selectField(id,title,values){return `<div class="field"><label for="${id}">${title}</label><select id="${id}" data-config="${id}">${options(values,config[id])}</select></div>`;}
 function wizard(){
  header.textContent='Klasse 3–5';let inner='';
- if(step===0){inner=`<div class="eyebrow">Schritt 1 von 3</div><h1>Wählt euer Niveau</h1><p class="muted">Entdeckt gemeinsam den Weg aus dem Morgennebel.</p><div class="choice-grid">${[3,4,5].map(g=>`<button class="choice ${config.grade===g?'selected':''}" data-action="grade" data-value="${g}" aria-pressed="${config.grade===g}"><strong>Klasse ${g}</strong><small>${g===3?'Einmaleins und Grundrechnen':g===4?'Größere Zahlen und Division':'Potenzen und komplexere Aufgaben'}</small></button>`).join('')}</div><button class="primary wide" data-action="next">Aufgaben wählen</button><button class="outline" data-action="guide">So spielt ihr · mit Beispielen</button>`;}
+ if(step===0){inner=`<div class="eyebrow">Schritt 1 von 3</div><h1>Wählt euer Niveau</h1><p class="muted">Wählt eine Klasse und ein Labyrinth für euer Abenteuer.</p><div class="choice-grid">${[3,4,5].map(g=>`<button class="choice ${config.grade===g?'selected':''}" data-action="grade" data-value="${g}" aria-pressed="${config.grade===g}"><strong>Klasse ${g}</strong><small>${g===3?'Einmaleins und Grundrechnen':g===4?'Größere Zahlen und Division':'Potenzen und komplexere Aufgaben'}</small></button>`).join('')}</div>${selectField('world','Labyrinth',Object.entries(E.WORLDS).map(([id,w])=>[id,w.title]))}<button class="primary wide" data-action="next">Aufgaben wählen</button><button class="outline" data-action="guide">So spielt ihr · mit Beispielen</button>`;}
  if(step===1)inner=mixPanel();
  if(step===2){inner=`<div class="eyebrow">Schritt 3 von 3</div><h1>Bereit fürs Abenteuer?</h1><div class="settings-grid">${selectField('duration','Spieldauer',Array.from({length:36},(_,i)=>[i+5,`${i+5} Minuten`]))}${selectField('deadEndLength','Aufgaben bis zur Mauer',wallOptions)}${selectField('jokers','Gemeinsame Joker',[[0,'Keine'],[1,'1 Joker'],[2,'2 Joker'],[3,'3 Joker']])}${selectField('players','Spielerzahl',[[1,'1 Spieler'],[2,'2 Spieler']])}</div><div id="distribution">${distribution()}</div><div id="avatarChoices">${avatarChoices()}</div><p class="muted">Für jeden falschen Abzweig wird eine Anzahl aus dem gewählten Bereich ausgelost. Die Spielzeit beginnt beim Betreten.</p><div class="config-actions"><button class="outline" data-action="prev">Zurück</button><button class="primary next" data-action="start">Labyrinth betreten</button></div>`;}
- app.innerHTML=`<div class="card">${step===0?scene({art:0,title:'Das Nebellabyrinth'},config,'welcome'):''}<div class="body stack"><div class="stepbar" aria-label="Schritt ${step+1} von 3">${[0,1,2].map(x=>`<span class="${x<=step?'active':''}"></span>`).join('')}</div>${inner}</div></div>`;
+ app.innerHTML=`<div class="card">${step===0?scene({art:0,title:E.WORLDS[config.world].title},config,'welcome'):''}<div class="body stack"><div class="stepbar" aria-label="Schritt ${step+1} von 3">${[0,1,2].map(x=>`<span class="${x<=step?'active':''}"></span>`).join('')}</div>${inner}</div></div>`;
 }
 function distribution(){
  if(config.players!==2)return '';
  const share=config.playerShare;
- return `<div class="share-control">
-  <label for="playerShare">Aufgabenverteilung</label>
+ return `${selectField('teamEvery','Gemeinsame Teamaufgaben',[[0,'Aus'],[3,'Jede 3. Station'],[5,'Jede 5. Station'],[8,'Jede 8. Station']])}<div class="share-control">
+  <label for="playerShare">Aufgabenverteilung bei Einzelaufgaben</label>
   <div class="share-labels"><span>Spieler 1 <b id="shareFirst">${share} %</b></span><span>Spieler 2 <b id="shareSecond">${100-share} %</b></span></div>
   <input id="playerShare" type="range" min="0" max="100" step="1" value="${share}" aria-valuetext="${shareText(share)}">
  </div>`;
@@ -106,7 +111,11 @@ function toggleGrid(button){
  grid=!grid;
  save(GRID,grid);
  button.setAttribute('aria-pressed',String(grid));
- const field=document.getElementById('work');
+ const field=button.closest?.('.work-area')?.querySelector('textarea')??document.getElementById('work');
+ if(E.node(state).partner){
+  document.querySelectorAll('.work-input').forEach(el=>el.classList.toggle('squared',grid));
+  document.querySelectorAll('[data-action=grid]').forEach(el=>el.setAttribute('aria-pressed',String(grid)));
+ }
  field.classList.toggle('squared',grid);
  field.focus({preventScroll:true});
 }
@@ -120,6 +129,7 @@ function guide(){
   <p>Ihr wacht im Morgennebel auf. Findet zusammen den Ausgang! Zu zweit teilt ihr die Aufgaben mit dem Regler auf. Bei 50 % wechselt ihr euch ab. Beide können jederzeit übernehmen.</p>
   <h3>1 · Löst eine Aufgabe</h3>
   <p>Tragt das Ergebnis ein und drückt „Nebel lichten“. Ihr seht einen Weg, aber keine Bewertung. Beispielaufgaben sind 6 × 9 = 54, 72 : 8 = 9 und ${grade===5?'2³ = 2 × 2 × 2 = 8':'83 − 47 = 36'}.</p>
+  <p>🗝️ Beim Teamschlüssel rechnet jeder einen Teil. Gebt beide Antworten zusammen ab. Ein Joker hilft bei beiden Teilen.</p>
   <h3>2 · Zeigt euren Rechenweg</h3>
   <div class="help-box">${grade===3?'Beispiel für 38 + 25<pre>38 + 20 = 58\n58 + 5 = 63</pre>':'Beispiel für 24 × 13<pre>24 × 10 = 240\n24 × 3 = 72\n240 + 72 = 312</pre>'}</div>
   <p>Für den Weg zählt nur eure Antwort. Ihr könnt wie im Heft untereinander rechnen oder eine Rechnung pro Zeile schreiben. Mit „Karo“ schaltet ihr die Kästchen ein oder aus. A− und A+ ändern die Größe von Schrift und Kästchen. Hinweise zum Rechenweg bekommt ihr erst am Ende.</p>
@@ -172,9 +182,12 @@ Probe: 52 · 3 + 2 = 158</pre></details>`}
 = 64</pre><p>Für 2⁵ könnt ihr auch 2^5 oder „2 hoch 5“ schreiben.</p></details>`:''}
   <h3>3 · Findet den Weg zurück</h3>
   <p>Wie viele Aufgaben nach einem falschen Abzweig bis zur Mauer kommen, hängt von eurer gewählten Stufe ab. Erst an der Mauer erinnert euch das Spiel ans Nachprüfen. Tippt im Wegbuch auf einen Ort auf der Karte, um die Rechnung zu sehen. Auch mehrere Schritte zurück sind kostenlos.</p>
-  <p>💎 Ein gemeinsamer Joker zeigt euch beim Rechnen die Schritte. An einer Mauer zeigt er, wo ihr falsch abgebogen seid. Ihr könnt jede Hilfe kopieren und kostenlos wieder öffnen, auch wenn alle Joker verbraucht sind.</p>
+  <p>💎 Ein gemeinsamer Joker zeigt euch beim Rechnen die Schritte. An einer Mauer zeigt er, wo ihr falsch abgebogen seid. Ihr könnt jede Hilfe kopieren und kostenlos wieder öffnen. Übernehmt die Schritte ins Rechenblatt oder hängt sie an eure Notizen an. Füllt die Fragezeichen selbst aus.</p>
   <h3>4 · Öffnet den Ausgang</h3>
-  <p>Die Uhr läuft auch im Wegbuch und in Menüs weiter. Kurz vor Schluss öffnet eine richtige neue Aufgabe auf dem Hauptweg den Ausgang. Bei 0:00 dürft ihr die aktuelle Aufgabe in Ruhe fertig rechnen. Die Antwort zählt noch. Danach seht ihr die Auswertung.</p>
+  <p>Die Uhr läuft auch im Wegbuch und in Menüs weiter. Kurz vor Schluss öffnet eine richtige neue Aufgabe auf dem Hauptweg den Ausgang. Bei 0:00 dürft ihr die aktuelle Aufgabe in Ruhe fertig rechnen. Die Antwort zählt noch. Mit „Pause“ stoppt ihr die Uhr für bis zu fünf Minuten. Danach läuft sie von selbst weiter.</p>
+  <h3>5 · Entdeckt eure Schätze</h3>
+  <p>Leere Jokerplätze können sich unterwegs wieder füllen. Das klappt besonders oft, wenn ihr eine schwere Aufgabe gleich ohne Hilfe löst.</p>
+  <p>🏅 Für gelöste Aufgaben könnt ihr Medaillen sammeln. Je schwieriger die Aufgabe, desto größer die Chance. Mit jedem weiteren Versuch halbiert sie sich. Für einen selbst verbesserten Fehler ohne Joker gibt es ein Detektivabzeichen. Eure Schätze seht ihr am Ende, auch wenn die Zeit abläuft.</p>
   <button class="primary" data-action="close">Verstanden</button></div>`);
 }
 const ranges={
@@ -217,36 +230,47 @@ function applyRange(){
 function workRows(text=''){
  return Math.max(2+size*2,Math.min(10,text.split('\n').length));
 }
-function resizeWork(delta){
+function resizeWork(delta,button){
  size=Math.min(3,Math.max(0,size+delta));save(SIZE,size);
- const field=document.getElementById('work');
+ for(const suffix of E.node(state).partner?['','2']:['']){
+ const field=document.getElementById('work'+suffix);
  field.style.fontSize=(16+size*3)+'px';
  field.style.setProperty('--cell',(20+size*4)+'px');
  field.style.height='auto';field.rows=workRows(field.value);
- document.getElementById('smaller').disabled=size===0;
- document.getElementById('bigger').disabled=size===3;
- field.focus({preventScroll:true});
+ document.getElementById('smaller'+suffix).disabled=size===0;
+ document.getElementById('bigger'+suffix).disabled=size===3;
+ }
+ (button.closest?.('.work-area')?.querySelector('textarea')??document.getElementById('work')).focus({preventScroll:true});
 }
 function activePlayer(){
  const assigned=state.assigned[E.node(state).id];
  return takeover?1-assigned:assigned;
 }
-function currentTask(){
- const n=E.node(state),p=activePlayer();
- const prev=state.attempts.slice().reverse().find(a=>a.id===n.id);
+function taskFields(t,p,suffix='',team=false){
+ const n=E.node(state);
+ const prev=state.attempts.slice().reverse().find(a=>a.id===n.id&&(!team||a.player===p));
+ const name='Spieler '+(p+1);
  const work=`<div class="work-area">
-  <div class="row between work-tools"><label for="work">Rechenweg (freiwillig)</label>
+  <div class="row between work-tools"><label for="work${suffix}">Rechenweg (freiwillig)</label>
     <div class="work-controls"><button type="button" data-action="grid" aria-pressed="${grid}" title="Kästchen ein- oder ausschalten"><span aria-hidden="true"></span>Karo</button>
-    <button type="button" id="smaller" data-action="size" data-value="-1" aria-label="Schrift und Feld verkleinern" ${size===0?'disabled':''}>A−</button>
-    <button type="button" id="bigger" data-action="size" data-value="1" aria-label="Schrift und Feld vergrößern" ${size===3?'disabled':''}>A+</button></div></div>
-  <textarea class="work-input${grid?' squared':''}" id="work" spellcheck="false" autocorrect="off" autocapitalize="off" wrap="off" maxlength="2000" placeholder="Eine Rechnung pro Zeile oder untereinander" rows="${workRows(prev?.work)}" style="font-size:${16+size*3}px;--cell:${20+size*4}px">\n${esc(prev?.work)}</textarea></div>`;
- return `<form class="task-panel" id="answerForm">
-  <div class="row between"><div class="active-player"><span>${esc(state.config.avatars[p])}</span> Spieler ${p+1} ist dran</div>
-   ${state.config.players===2?`<button type="button" class="quiet" data-action="takeover">Spieler ${2-p} übernimmt</button>`:''}</div>
-  <div class="formula" aria-label="${esc(n.task.q)}">${formatQ(n.task.q)}</div>
+    <button type="button" id="smaller${suffix}" data-action="size" data-value="-1" aria-label="Schrift und Feld verkleinern" ${size===0?'disabled':''}>A−</button>
+    <button type="button" id="bigger${suffix}" data-action="size" data-value="1" aria-label="Schrift und Feld vergrößern" ${size===3?'disabled':''}>A+</button></div></div>
+  <textarea class="work-input${grid?' squared':''}" id="work${suffix}" spellcheck="false" autocorrect="off" autocapitalize="off" wrap="off" maxlength="2000" placeholder="Eine Rechnung pro Zeile oder untereinander" rows="${workRows(prev?.work)}" style="font-size:${16+size*3}px;--cell:${20+size*4}px">\n${esc(prev?.work)}</textarea></div>`;
+ return `<div class="row between"><div class="active-player"><span>${esc(state.config.avatars[p])}</span> ${name}${team?'':' ist dran'}</div>
+   ${!team&&state.config.players===2?`<button type="button" class="quiet" data-action="takeover">Spieler ${2-p} übernimmt</button>`:''}</div>
+  <div class="formula" aria-label="${esc(t.q)}">${formatQ(t.q)}</div>
   ${prev?`<div class="muted">Bisherige Antwort: ${prev.value}</div>`:''}
-  ${n.task.work?work:`<details ${prev?.work?'open':''}><summary>Rechenweg notieren</summary>${work}</details>`}
-  <div class="answer-row${n.task.remainder!==undefined?' with-rest':''}"><input id="result" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]+" aria-label="Ergebnis" placeholder="Ergebnis" required>${n.task.remainder!==undefined?`<input id="remainder" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]+" aria-label="Rest" placeholder="Rest" required>`:''}<button type="submit" class="primary">Nebel lichten</button></div>
+  ${t.work&&!team?work:`<details ${prev?.work?'open':''}><summary>Rechenweg notieren</summary>${work}</details>`}
+  <div class="answer-row${t.remainder!==undefined?' with-rest':''}"><input id="result${suffix}" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]+" aria-label="Ergebnis${team?' '+name:''}" placeholder="Ergebnis" required>
+  ${t.remainder!==undefined?`<input id="remainder${suffix}" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]+" aria-label="Rest${team?' '+name:''}" placeholder="Rest" required>`:''}
+  ${team?'':'<button type="submit" class="primary">Nebel lichten</button>'}</div>`;
+}
+function currentTask(){
+ const n=E.node(state);
+ return `<form class="task-panel" id="answerForm">
+  ${n.partner?`<strong>🗝️ Teamschlüssel · Löst beide Teile gemeinsam</strong>
+    <div class="team-pair"><section>${taskFields(n.task,0,'',true)}</section><section>${taskFields(n.partner,1,'2',true)}</section></div>
+    <button type="submit" class="primary">Gemeinsam abgeben</button>`:taskFields(n.task,activePlayer())}
   <p class="notice" id="answerError" role="alert"></p></form>`;
 }
 function switchPlayer(){
@@ -267,12 +291,13 @@ function game(){
  const n=E.node(state),known=E.knownWall(state),closed=!n.wall&&E.exploredEnds(state).has(n.id);
  const revisiting=!state.lastDirection&&state.attempts.some(a=>a.id===n.id);
  const direction=state.lastDirection==='geradeaus'?'Der Weg führt geradeaus. ':state.lastDirection?`Der Weg führt nach ${state.lastDirection}. `:'';
- let narration=state.path.length===1?'Überall liegt Morgennebel. Eine Rechnung weist euch den Weg.':direction+DESC[n.art];
+ let narration=state.path.length===1&&!E.WORLDS[state.config.world]?.places?'Überall liegt Morgennebel. Eine Rechnung weist euch den Weg.':direction+(E.WORLDS[state.config.world]?.story?.[n.art]??DESC[n.art]);
  if(revisiting)narration='Ihr könnt die Aufgabe neu rechnen oder weiter zurückgehen.';
  if(n.wall)narration=direction+(known?'Diese Mauer kennt ihr schon.':'Vor euch steht eine Mauer. Wohin möchtet ihr zurückgehen?');
  if(closed)narration='Ihr habt beide Wege von hier bis zu einer Mauer erkundet. Geht weiter zurück.';
- const review=closed?`<div class="task-panel"><h3>${formatQ(n.task.q)}</h3><span>Letzte Antwort: ${state.attempts.slice().reverse().find(a=>a.id===n.id).value}</span></div>`:'';
- header.innerHTML='<span>⏱ <span id="headerTimer" class="timer"></span></span><button class="abort" data-action="confirmEnd">Abbrechen</button>';
+ if(state.foundNow)narration='💎 Ihr habt einen Joker gefunden! '+narration;
+ const review=closed?`<div class="task-panel"><h3>${n.partner?'Teamaufgabe · siehe Wegbuch':formatQ(n.task.q)}</h3><span>Letzte Antwort: ${state.attempts.slice().reverse().find(a=>a.id===n.id).value}</span></div>`:'';
+ header.innerHTML='<span>⏱ <span id="headerTimer" class="timer"></span></span><button class="abort pause" aria-label="Pause" data-action="pause">Ⅱ <span>Pause</span></button><button class="abort" data-action="confirmEnd">Abbrechen</button>';
  app.innerHTML=`<div class="card">
    <div class="session"><span>${state.config.avatars.slice(0,state.config.players).map(esc).join(' ')} · ${state.attempts.length} Rechenschritte</span><span id="jewelStatus" class="jewels" aria-label="${state.jokers} Joker">${jewels()}</span></div>
    ${scene(n,state.config)}
@@ -308,12 +333,13 @@ function history(){
   const last=entry?.visits.at(-1),steps=entry?.steps;
   const dir=edge?`${window.MazeMap.arrows[edge.dir]}${active.has(id)?'':' von '+esc(state.nodes[edge.from].title)}`:'Start';
   const visits=entry?.visits||[];
-  const more=visits.length>1||last?.work?`<details><summary>${visits.length>1?visits.length+' Versuche':'Rechenweg'}</summary>
-   <ol>${visits.map(a=>`<li>${esc(person(a.player))} · ${a.value}${writtenWork(a.work)}</li>`).join('')}</ol></details>`:'';
+  const more=visits.length>1||last?.work||last?.partner?.work?`<details><summary>${visits.length>1?visits.length+' Versuche':'Rechenweg'}</summary>
+   <ol>${visits.map(a=>`<li>${esc(person(a.player))} · ${a.value}${writtenWork(a.work)}${a.partner?`<br>${esc(person(1))} · ${a.partner.value}${writtenWork(a.partner.work)}`:''}</li>`).join('')}</ol></details>`:'';
   const back=steps>0&&mode==='play'&&!state.finalTaskId?`<button class="history-btn" data-action="jump" data-id="${esc(id)}" aria-label="${stepLabel(steps)} zu ${esc(n.title)}">↶ ${stepLabel(steps)}</button>`:id===here?'<span class="pill">Ihr seid hier</span>':'';
   return `<li class="place ${entry&&!preview?'journal-row':''} ${id===here?'here':''}">
    <div><small>Nr. ${number.get(id)} · ${dir}</small><strong>${n.wall?'🧱 Sackgasse':esc(n.title)}${!n.wall&&ends.has(id)?' · Wege erkundet':''}</strong>
     ${n.task?formatQ(n.task.q):''}${last?` · ${esc(state.config.avatars[last.player])} Antwort: ${last.value}`:''}
+    ${n.partner?`<br>${formatQ(n.partner.q)}${last?.partner?` · ${esc(person(1))} · ${last.partner.value}`:''}`:''}
     ${more}</div>${back}</li>`;
  }
  const old=state.visited.filter(id=>!active.has(id));
@@ -366,7 +392,34 @@ async function copyHelp(text,notice){
   field.setSelectionRange(0,text.length);
  }
 }
-function useHelp(){
+function insertHelp(text,append,confirmed=false,suffix=''){
+ const field=document.getElementById('work'+suffix);
+ if(!field||mode!=='play')return;
+ const before=field.value;
+ const confirmation=document.getElementById('replaceHelp');
+ const notice=document.getElementById('helpNotice');
+ if(!append&&before.trim()&&before!==text&&!confirmed){
+  confirmation.hidden=false;
+  document.getElementById('keepWork').focus();
+  return;
+ }
+ const prefix=append&&before?before+(before.endsWith('\n')?'':'\n'):'';
+ const next=prefix+text;
+ if(next.length>field.maxLength||next.split(/[\n;]/).filter(x=>x.trim()).length>35){
+  notice.textContent='Zu wenig Platz. Eure Notizen bleiben erhalten. Ihr könnt die Hilfe kopieren.';
+  return;
+ }
+ const panel=field.closest('details');
+ if(panel)panel.open=true;
+ field.value=next;
+ field.rows=workRows(next);
+ closeDialog();
+ field.focus();
+ const index=next.lastIndexOf('?');
+ if(index>=prefix.length)field.setSelectionRange(index,index+1);
+ else field.setSelectionRange(next.length,next.length);
+}
+function useHelp(suffix=''){
  const {available,unlocked}=E.helpStatus(state);
  if(!available)return;
  const h=E.help(state);
@@ -377,29 +430,57 @@ function useHelp(){
   document.querySelector('[data-action=help]').textContent=freeHelpLabel;
  }
  const wall=h.type==='detour';
+ const team=!!h.partnerLines;
+ const shown=suffix?h.partnerLines:h.lines;
+ const tabs=team?`<div class="split"><button data-action="hintPart" data-value="" aria-pressed="${!suffix}">${esc(person(0))}</button><button data-action="hintPart" data-value="2" aria-pressed="${!!suffix}">${esc(person(1))}</button></div>`:'';
  const content=wall?`<p>Am Ort „${esc(h.title)}“ seid ihr falsch abgebogen.</p>
    <div class="help-box"><strong>${formatQ(h.task)}</strong> · Eure Antwort: ${h.value}
     ${writtenWork(h.work)}</div>
    <button class="primary" data-action="jump" data-id="${esc(h.id)}">Zu dieser Aufgabe zurück</button>`:
-  `<h3>${formatQ(E.node(state).task.q)}</h3><div class="help-box">${h.lines.map(line=>`<p class="help-step">${esc(line)}</p>`).join('')}</div>`;
- const text=wall?[`Ort: ${h.title}`,h.task,`Eure Antwort: ${h.value}`,h.work].filter(Boolean).join('\n'):h.lines.join('\n');
+  `${tabs}<h3>${formatQ((suffix?E.node(state).partner:E.node(state).task).q)}</h3><div class="help-box">${shown.map(line=>`<p class="help-step">${esc(line)}</p>`).join('')}</div>`;
+ const text=wall?[`Ort: ${h.title}`,h.task,`Eure Antwort: ${h.value}`,h.work].filter(Boolean).join('\n'):shown.join('\n');
  showDialog(wall?'Der falsche Abzweig':'Euer Rechenweg',`<div class="stack">${content}
   <p class="muted">${state.jokers} Joker übrig · Erneut öffnen ist kostenlos.</p>
+  ${wall?'':`<div class="split help-actions">
+   <button type="button" class="primary" id="insertHelp">Ins Rechenblatt übernehmen</button>
+   <button type="button" class="outline" id="appendHelp" ${document.getElementById('work'+suffix).value?'':'disabled'}>An eigenen Rechenweg anhängen</button>
+  </div>
+  <div id="replaceHelp" class="help-box" hidden>
+   <p>Wollt ihr eure Notizen durch den Jokertext ersetzen?</p>
+   <div class="split"><button type="button" id="keepWork" class="outline">Behalten</button>
+    <button type="button" id="confirmHelp" class="primary">Ja, ersetzen</button></div>
+  </div>`}
   <div class="split help-actions"><button type="button" class="outline" id="copyHelp">${wall?'Hinweis kopieren':'Rechenweg kopieren'}</button>
-   <button class="${wall?'outline':'primary'}" data-action="close">Weiterspielen</button></div>
+   <button class="outline" data-action="close">Weiterspielen</button></div>
   <div id="helpNotice" role="status"></div></div>`);
  const notice=document.getElementById('helpNotice');
  document.getElementById('copyHelp').addEventListener('click',()=>copyHelp(text,notice));
+ if(!wall){
+  document.getElementById('insertHelp').addEventListener('click',()=>insertHelp(text,false,false,suffix));
+  document.getElementById('appendHelp').addEventListener('click',()=>insertHelp(text,true,false,suffix));
+  document.getElementById('confirmHelp').addEventListener('click',()=>insertHelp(text,false,true,suffix));
+  document.getElementById('keepWork').addEventListener('click',()=>{
+   document.getElementById('replaceHelp').hidden=true;
+   document.getElementById('appendHelp').focus();
+  });
+ }
 }
 function workStatus(check){
  if(!check)return '';
  if(check.valid)return 'Rechenschritte stimmen';
+ if(check.issue==='power')return 'Potenz prüfen';
+ if(check.issue==='unrelated')return 'Bezug zur Aufgabe unklar';
  if(check.errors?.length)return 'Rechenfehler';
  return 'Nicht vollständig geprüft';
 }
 function workNote(a){
  const check=a.workCheck;
  if(!check||check.valid)return '';
+ if(check.issue==='power'){
+  const [base,count]=a.task.match(/\d+/g);
+  return `Die Hochzahl sagt, wie oft die ${base} als Faktor vorkommt. Schreibt die ${base} also ${count}-mal als Faktor auf.`;
+ }
+ if(check.issue==='unrelated')return 'Die einzelnen Rechnungen stimmen. Wie kommt ihr von der Aufgabe zu diesen Schritten?';
  if(check.issue==='missing')return 'Bei dieser Aufgabe hilft es, die Rechenschritte aufzuschreiben.';
  if(check.issue==='unfinished')return 'Im Jokertext ist noch ein Fragezeichen offen.';
  if(check.issue==='format')return 'Die App konnte den Rechenweg nicht lesen. Schaut euch die Beispiele in der Anleitung an.';
@@ -425,17 +506,91 @@ function home(){
  closeDialog();state=null;remove(STORAGE);mode='setup';step=0;takeover=false;render();
 }
 function confirmHome(){
- if(mode!=='play')return home();
+ if(mode!=='play'&&mode!=='pause')return home();
  showDialog('Zur Startseite?',`<div class="stack"><p>Damit brecht ihr die Runde ab und löscht den Spielstand. Über „Abbrechen“ bekommt ihr vorher eine Auswertung.</p>
   <button class="primary" data-action="close">Weiterspielen</button>
   <button class="outline" data-action="leave">Runde verlassen</button></div>`);
 }
-function reportText(){let st=E.stats(state),lines=['# mathLabyrinth – Spielbericht','',`- Ergebnis: ${state.reason==='exit'?'Ausgang gefunden':state.reason==='time'?'Zeit abgelaufen':'Spiel beendet'}`,`- Datum: ${new Date(state.startedAt).toISOString()}`,`- Klasse: ${state.config.grade}`,`- Spieldauer: ${fmt(st.seconds)} (Limit: ${state.config.duration} Min.)`,`- Antworten: ${st.right}/${st.attempts} richtig`,`- Erstantworten: ${st.firstRight}/${st.first} richtig`,`- Korrigierte Erstantworten: ${st.corrected} (Hilfen gesondert dokumentiert)`,`- Sackgassen: ${st.walls} (${st.uniqueWalls} unterschiedliche)`,`- Rückkehrentscheidungen: ${st.returns} (${st.returnSteps} Schritte)`,`- Joker genutzt: ${st.jokers}/${state.config.jokers}`,`- Freiwillige Aufgabenübernahmen: ${st.takeovers}`,'','## Aufgabenmix (gewünscht / Erstantworten)'];if(state.config.players===2&&state.config.playerShare!==undefined)lines.splice(6,0,'- Aufgabenverteilung: '+shareText(state.config.playerShare));let first=new Map();for(let a of state.attempts)if(!first.has(a.id))first.set(a.id,a);const shares=E.percentages(state.config.weights);for(let k of E.typesFor(state.config.grade)){let a=[...first.values()].filter(x=>x.type===k);lines.push(`- ${labels[k]}: ${percent(shares[k])} / ${a.length} Aufgaben (${a.filter(E.isCorrect).length} richtig)`);}lines.push('','## Spieler');for(let p of st.per)lines.push(`- Spieler ${p.player+1} (${state.config.avatars[p.player]}): ${p.right}/${p.total} Antworten richtig; ${p.firstRight}/${p.first} Erstantworten richtig.`);
- lines.push('','## Rechnungen','| Nr. | Spieler | Rechnung | Antwort | Lösung | Ergebnis | Joker | Rechenweg |','| --- | --- | --- | --- | --- | --- | --- | --- |');
+function seconds(ms){
+ return Number.isFinite(ms)?(ms/1000).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})+' s':'–';
+}
+const timeNote='Je Aufgabe zählt hier der erste Versuch. Bei Teamaufgaben zählt für beide die Zeit bis zur gemeinsamen Abgabe. Pausen zählen nicht mit. Die Zeit läuft vom Anzeigen bis zur Abgabe, auch beim Lesen und Nachdenken. Ältere Versuche ohne Zeitmessung bleiben beim Durchschnitt außen vor.';
+const learningNote='„Direkt gelöst“ zählt eigene Aufgaben, die beim ersten Versuch ohne Joker stimmen. „Selbst korrigiert“ bedeutet, dass dieselbe Person ohne Joker nachgebessert hat. Übernahmen zählen pro Abgabe und können sich mit den anderen Angaben überschneiden.';
+function learningRows(st){
+ return [['Direkt gelöst',st.independent],['Mit Joker gelöst',st.withHelp],['Selbst korrigiert',st.selfCorrected],['Übernahmen',st.takeovers]];
+}
+function typeRows(st,team){
+ return st.byType.map(row=>[labels[row.type],row.first?row.firstRight+'/'+row.first:'–',
+  seconds(row.averageMs),...(team?[row.jokers]:[])]);
+}
+function typeTable(st,team){
+ const rows=typeRows(st,team);
+ if(!rows.length)return '<p class="muted">Noch keine Antworten.</p>';
+ return '<div class="table-wrap"><table class="report-table types"><thead><tr><th>Rechenart</th><th>Direkt richtig</th><th>Ø Zeit</th>'+
+  (team?'<th>Joker</th>':'')+'</tr></thead><tbody>'+
+  rows.map(row=>'<tr>'+row.map(value=>'<td>'+esc(value)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
+function learningGrid(st){
+ return '<dl class="learning-grid">'+learningRows(st).map(([name,value])=>'<div><dt>'+esc(name)+'</dt><dd>'+value+'</dd></div>').join('')+'</dl>';
+}
+function learningSummary(st){
+ const players=st.per.length<2?'':st.per.map(p=>'<details class="learning-player"><summary>'+esc(person(p.player))+
+  ' · '+p.firstRight+'/'+p.first+' beim ersten Versuch</summary>'+typeTable(p,false)+learningGrid(p)+'</details>').join('');
+ const repeat=st.repeat.length?'<details class="learning-player"><summary>Noch einmal üben ('+st.repeat.length+')</summary><ul class="practice-list">'+
+  st.repeat.map(r=>'<li><strong>'+formatQ(r.task)+'</strong> · '+esc(person(r.player))+' · '+esc(r.reason)+'</li>').join('')+'</ul></details>':'';
+ return '<section class="learning stack"><h2>Nach Rechenart</h2>'+typeTable(st,true)+learningGrid(st)+
+  '<details><summary>Wie wird gezählt?</summary><p>'+timeNote+'</p><p>'+learningNote+'</p><p>Die Joker gehören dem Team. An der Mauer zählt der Joker zur Aufgabe am falschen Abzweig.</p></details>'+
+  players+repeat+'</section>';
+}
+function reportText(){
+ const st=E.stats(state),lines=['# mathLabyrinth – Spielbericht','',
+  '- Ergebnis: '+(state.reason==='exit'?'Ausgang gefunden':state.reason==='time'?'Zeit abgelaufen':'Spiel beendet'),
+  '- Datum: '+new Date(state.startedAt).toISOString(),
+  '- Klasse: '+state.config.grade,
+  '- Spieldauer: '+fmt(st.seconds)+' (Limit: '+state.config.duration+' Min.)',
+  '- Antworten: '+st.right+'/'+st.attempts+' richtig',
+  '- Erstantworten: '+st.firstRight+'/'+st.first+' richtig',
+  '- Korrigierte Erstantworten: '+st.corrected,
+  '- Sackgassen: '+st.walls+' ('+st.uniqueWalls+' unterschiedliche)',
+  '- Rückkehrentscheidungen: '+st.returns+' ('+st.returnSteps+' Schritte)',
+  '- Labyrinth: '+(E.WORLDS[state.config.world]??E.WORLDS.mist).title,
+  '- Pausenzeit: '+fmt(Math.floor((state.pausedMs||0)/1000)),
+  '- Teamaufgaben bearbeitet: '+st.team,
+  '- Joker genutzt: '+st.jokers+' · gefunden: '+st.found+' · übrig: '+state.jokers];
+ if(state.config.players===2&&state.config.playerShare!==undefined)lines.push('- Aufgabenverteilung: '+shareText(state.config.playerShare));
+ lines.push('','## Schatzkammer','', '- Medaillen: '+st.medals.length,'- Abzeichen „Fehlerdetektiv“: '+st.badges.length,
+  ...awardLines(st).map(line=>'- '+line));
+ lines.push('','## Aufgabenmix (gewünscht / Erstantworten)');
+ const shares=E.percentages(state.config.weights);
+ for(const k of E.TYPES){
+  const row=st.byType.find(r=>r.type===k);
+  if(!row&&!E.typesFor(state.config.grade).includes(k))continue;
+  lines.push('- '+labels[k]+': '+percent(shares[k]??0)+' / '+(row?.first??0)+' Aufgaben ('+(row?.firstRight??0)+' richtig)');
+ }
+ function breakdown(data,team){
+  for(const [name,value] of learningRows(data))lines.push('- '+name+': '+value);
+  if(!data.byType.length)return;
+  lines.push('','| Rechenart | Direkt richtig | Ø Zeit |'+(team?' Joker |':''),
+   '| --- | --- | --- |'+(team?' --- |':''));
+  for(const row of typeRows(data,team))lines.push('| '+row.join(' | ')+' |');
+ }
+ lines.push('','## Nach Rechenart','',timeNote,'',learningNote,'');
+ breakdown(st,true);
+ lines.push('','## Spieler');
+ for(const p of st.per){
+  lines.push('','### '+person(p.player),'','- Alle Antworten: '+p.right+'/'+p.total+' richtig',
+   '- Erstantworten: '+p.firstRight+'/'+p.first+' richtig');
+  if(st.per.length>1)breakdown(p,false);
+ }
+ if(st.repeat.length){
+  lines.push('','## Noch einmal üben');
+  for(const r of st.repeat)lines.push('- '+r.task+' · '+person(r.player)+' · '+r.reason);
+ }
+ lines.push('','## Rechnungen','| Nr. | Spieler | Rechnung | Antwort | Lösung | Ergebnis | Joker | Rechenweg | Zeit | Übernommen |','| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
  const written=[];
  for(const [i,a] of state.attempts.entries()){
   const status=[workStatus(a.workCheck),workNote(a)].filter(Boolean).join(' · ');
-  lines.push(`| ${i+1} | ${a.player+1} | ${a.task} | ${a.value} | ${a.expected} | ${E.isCorrect(a)?'Richtig':'Falsch'} | ${a.helped?'Ja':'Nein'} | ${status} |`);
+  lines.push(`| ${i+1} | ${a.player+1} | ${a.task} | ${a.value} | ${a.expected} | ${E.isCorrect(a)?'Richtig':'Falsch'} | ${a.helped?'Ja':'Nein'} | ${status} | ${seconds(a.elapsedMs)} | ${a.player!==a.assigned?'Ja':'Nein'} |`);
   if(!a.work)continue;
   // Keep the original spaces and line breaks, including in Markdown viewers.
   const longest=Math.max(2,...(a.work.match(/`+/g)??[]).map(run=>run.length));
@@ -444,15 +599,72 @@ function reportText(){let st=E.stats(state),lines=['# mathLabyrinth – Spielber
  }
  if(written.length)lines.push('','## Rechenwege',...written);
  lines.push('','Für die Wertung zählt nur das Ergebnis. Hinweise zum Rechenweg helfen beim Üben. Unterstützung durch einen Mitspieler ist ohne zusätzliche Angabe nicht messbar.');return lines.join('\n');}
-function end(){let st=E.stats(state),win=state.reason==='exit';header.textContent='Spielauswertung';let first=new Map();for(let a of state.attempts)if(!first.has(a.id))first.set(a.id,a);let mistakes=[...first.values()].filter(a=>!E.isCorrect(a));app.innerHTML=`<div class="card">${scene(win?{art:5,title:'Der Ausgang'}:{art:E.node(state).art,title:E.node(state).title},state.config)}<div class="body stack"><h1>${win?'Geschafft!':state.reason==='time'?'Die Zeit ist um':'Runde beendet'}</h1><p>${win?'Der Nebel weicht. Ihr habt den Ausgang gefunden!':'Euer tatsächlicher Spielstand und die bisherigen Antworten bleiben erhalten.'}</p><div class="report-metrics"><div class="metric"><span class="muted">Spielzeit</span><strong>${fmt(st.seconds)}</strong></div><div class="metric"><span class="muted">Antworten richtig</span><strong>${st.right}/${st.attempts}</strong></div><div class="metric"><span class="muted">Sackgassen</span><strong>${st.walls}</strong></div><div class="metric"><span class="muted">Joker verbraucht</span><strong>${st.jokers}/${state.config.jokers}</strong></div></div><button class="outline" data-action="history">🗺 Wegbuch ansehen</button><h2>Spieler</h2><table class="report-table"><thead><tr><th>Spieler</th><th class="num">Erstantworten</th><th class="num">Alle Antworten</th></tr></thead><tbody>${st.per.map(p=>`<tr><td>${esc(person(p.player))}</td><td class="num">${p.firstRight}/${p.first}</td><td class="num">${p.right}/${p.total}</td></tr>`).join('')}</tbody></table><h2>Fehlerkontrolle</h2><p>${st.corrected} korrigierte Erstantworten · ${st.returns} Rückkehrentscheidungen</p>${mistakes.length?`<div class="table-wrap"><table class="report-table"><thead><tr><th>Rechnung</th><th>Erste Antwort</th><th>Lösung</th></tr></thead><tbody>${mistakes.map(a=>`<tr><td>${formatQ(a.task)}</td><td>${a.value}${writtenWork(a.work)}</td><td class="ok">${a.expected}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Keine falsche Erstantwort.</p>'}${workSummary()}<div class="split"><button class="primary" data-action="copy">Bericht kopieren</button><button class="outline" data-action="download">Bericht speichern</button></div><button class="outline wide" data-action="new">Neue Runde</button><p class="notice" id="copyNotice" role="status"></p></div></div>`;}
-function render(){if(mode==='setup')wizard();else if(mode==='play')game();else end();}
+function awardLines(st){
+ return [
+  ...st.medals.map(m=>'🏅 '+(m.player==null?'Team':person(m.player))+' · '+m.title+' · '+m.task+' · '+m.attempt+'. Versuch'),
+  ...st.badges.map(b=>'🔎 Fehlerdetektiv · '+person(b.player)+' · '+b.task)
+ ];
+}
+function treasure(st){
+ const lines=awardLines(st);
+ return `<section class="treasure">
+  <h2>Eure Schätze</h2>
+  <div class="loot">
+   <span>🏅 Medaillen <b>${st.medals.length}</b></span>
+   <span>🔎 Fehlerdetektiv <b>${st.badges.length}</b></span>
+   <span>💎 Joker gefunden <b>${st.found}</b></span>
+  </div>
+  ${lines.length?`<details><summary>Wer hat was gesammelt?</summary><ul>${lines.map(line=>'<li>'+formatQ(line)+'</li>').join('')}</ul></details>`:
+    '<p>Bei jeder gelösten Aufgabe könnt ihr eine Medaille finden. Für selbst korrigierte Fehler gibt es ein Abzeichen.</p>'}
+  <p>Teamaufgaben bearbeitet: ${st.team} · Joker übrig: ${state.jokers}</p>
+ </section>`;
+}
+function end(){
+ const st=E.stats(state),win=state.reason==='exit';
+ header.textContent='Spielauswertung';
+ const first=new Map();
+ for(const a of state.attempts){
+  const key=E.attemptKey(a);
+  if(!first.has(key))first.set(key,a);
+ }
+ const mistakes=[...first.values()].filter(a=>!E.isCorrect(a));
+ app.innerHTML=`<div class="card">${scene({treasure:true,title:'Die Schatzkammer'},state.config)}
+  <div class="body stack">
+  <h1>${win?'Geschafft!':state.reason==='time'?'Die Zeit ist um':'Runde beendet'}</h1>
+  <p>${win?'Der Nebel weicht. Ihr habt den Ausgang gefunden!':'Euer tatsächlicher Spielstand und die bisherigen Antworten bleiben erhalten.'}</p>${treasure(st)}
+  <div class="report-metrics">
+  <div class="metric"><span class="muted">Spielzeit</span><strong>${fmt(st.seconds)}</strong></div>
+  <div class="metric"><span class="muted">Antworten richtig</span><strong>${st.right}/${st.attempts}</strong></div>
+  <div class="metric"><span class="muted">Sackgassen</span><strong>${st.walls}</strong></div>
+  <div class="metric"><span class="muted">Joker verbraucht</span><strong>${st.jokers}</strong></div></div>
+  <button class="outline" data-action="history">🗺 Wegbuch ansehen</button>
+  ${learningSummary(st)}
+  <h2>Spieler</h2>
+  <table class="report-table"><thead><tr><th>Spieler</th><th class="num">Erstantworten</th><th class="num">Alle Antworten</th></tr></thead>
+  <tbody>${st.per.map(p=>`<tr><td>${esc(person(p.player))}</td><td class="num">${p.firstRight}/${p.first}</td><td class="num">${p.right}/${p.total}</td></tr>`).join('')}</tbody></table>
+  <h2>Fehlerkontrolle</h2>
+  <p>${st.corrected} korrigierte Erstantworten · ${st.returns} Rückkehrentscheidungen</p>
+  ${mistakes.length?`<div class="table-wrap">
+  <table class="report-table"><thead><tr><th>Rechnung</th><th>Erste Antwort</th><th>Lösung</th></tr></thead>
+  <tbody>${mistakes.map(a=>`<tr><td>${formatQ(a.task)}</td><td>${a.value}${writtenWork(a.work)}</td><td class="ok">${a.expected}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Keine falsche Erstantwort.</p>'}
+  ${workSummary()}
+  <div class="split"><button class="primary" data-action="copy">Bericht kopieren</button><button class="outline" data-action="download">Bericht speichern</button></div>
+  <button class="outline wide" data-action="new">Neue Runde</button><p class="notice" id="copyNotice" role="status"></p></div></div>`;
+}
+function render(){if(mode==='setup')wizard();else if(mode==='pause')pausePanel();else if(mode==='play')game();else end();}
 function start(){try{E.validate(config);save(CFG,config);let seed=new Uint32Array(1);if(window.crypto?.getRandomValues)crypto.getRandomValues(seed);else seed[0]=Date.now()>>>0;state=E.create(config,seed[0]);mode='play';takeover=false;persist();render();}catch(e){showDialog('Einstellungen',`<p>${esc(e.message)}</p>`);}}
 function finish(reason){E.finish(state,reason);persist();closeDialog();mode='end';render();}
 function lockNavigation(){
- document.querySelectorAll('[data-action=back],[data-action=jump],[data-action=range],[data-action=applyRange],#replaceTask')
+ document.querySelectorAll('[data-action=pause],[data-action=back],[data-action=jump],[data-action=range],[data-action=applyRange],#replaceTask')
   .forEach(b=>b.disabled=true);
 }
 function tick(){
+ if(mode==='pause'){
+  const left=E.pauseLeft(state);
+  if(!left)return resumeGame();
+  document.getElementById('pauseTimer').textContent=fmt(left);
+  return;
+ }
  if(mode!=='play'||!state)return;
  const left=E.remaining(state);
  const timer=document.getElementById('headerTimer');
@@ -471,12 +683,64 @@ function tick(){
  document.querySelector('#answerForm button[type=submit]').textContent='Abgeben';
  lockNavigation();
 }
-function submit(e){if(mode!=='play'||e.target.id!=='answerForm')return;e.preventDefault();const p=activePlayer();try{E.answer(state,document.getElementById('result').value,p,document.getElementById('work')?.value??'',Date.now(),E.node(state).task.remainder!==undefined?document.getElementById('remainder').value:undefined);persist();takeover=false;if(state.endedAt!==null)mode='end';render();}catch(err){if(state.endedAt!==null){persist();mode='end';render();}else error(err.message,'answerError');}}
+function pauseGame(){
+ if(mode!=='play'||!E.pause(state))return;
+ const drafts={};
+ for(const field of document.querySelectorAll('#answerForm input,#answerForm textarea')){
+  drafts[field.id]={value:field.value,open:!!field.closest('details')?.open};
+ }
+ state.pauseDraft={drafts,takeover};
+ persist();mode='pause';closeDialog();render();
+}
+function pausePanel(){
+ header.textContent='Pause';
+ app.innerHTML=`<section class="card pause-panel body stack"><h1>Verschnaufpause</h1>
+  <p>Die Uhr im Labyrinth steht still.</p>
+  <strong id="pauseTimer">${fmt(E.pauseLeft(state))}</strong>
+  <p>Danach geht es automatisch weiter.</p>
+  <button class="primary" data-action="resume">Jetzt weiterspielen</button></section>`;
+ if(!E.pauseLeft(state))resumeGame();
+}
+function resumeGame(){
+ if(mode!=='pause')return;
+ closeDialog();
+ const draft=state.pauseDraft;
+ E.resume(state);delete state.pauseDraft;
+ takeover=!!draft?.takeover;
+ mode='play';persist();render();
+ if(mode!=='play')return;
+ for(const [id,item] of Object.entries(draft?.drafts??{})){
+  if(!/^(?:result|work|remainder)2?$/.test(id))continue;
+  const field=document.getElementById(id);
+  if(!field)continue;
+  field.value=item.value;
+  if(id.startsWith('work'))field.rows=workRows(item.value);
+  const panel=field.closest('details');
+  if(panel)panel.open=item.open;
+ }
+}
+function submit(e){
+ if(mode!=='play'||e.target.id!=='answerForm')return;
+ e.preventDefault();
+ const read=suffix=>({
+  value:document.getElementById('result'+suffix).value,
+  work:document.getElementById('work'+suffix)?.value??'',
+  rest:document.getElementById('remainder'+suffix)?.value
+ });
+ try{
+  const a=read('');
+  E.answer(state,a.value,activePlayer(),a.work,Date.now(),a.rest,E.node(state).partner?read('2'):null);
+  persist();takeover=false;if(state.endedAt!==null)mode='end';render();
+ }catch(err){
+  if(state.endedAt!==null){persist();mode='end';render();}
+  else error(err.message,'answerError');
+ }
+}
 async function copyReport(){let report=reportText();try{await navigator.clipboard.writeText(report);error('Bericht kopiert.','copyNotice');}catch{let t=document.createElement('textarea');t.className='work-copy';t.wrap='off';t.value=report;t.setAttribute('aria-label','Spielbericht');showDialog('Bericht kopieren','<p class="muted">Markierter Text: ⌘C oder Strg+C.</p>');modalContent.append(t);t.style.width='100%';t.style.height='300px';t.focus();t.select();}}
 function downloadReport(){let blob=new Blob([reportText()],{type:'text/markdown;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='mathLabyrinth-Bericht.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 document.addEventListener('submit',submit);
 document.addEventListener('input',e=>{
- if(e.target.id==='work'){
+ if(e.target.id==='work'||e.target.id==='work2'){
   e.target.rows=workRows(e.target.value);
   return;
  }
@@ -499,14 +763,17 @@ document.addEventListener('change',e=>{
   document.getElementById('range-grade').focus();
   return;
  }
- let k=e.target.dataset.config;if(!k)return;config[k]=['addDigits','subDigits','jokers','players','duration'].includes(k)?Number(e.target.value):e.target.value;if(k==='players'){document.getElementById('avatarChoices').innerHTML=avatarChoices();document.getElementById('distribution').innerHTML=distribution();}});
+ let k=e.target.dataset.config;if(!k)return;config[k]=['addDigits','subDigits','jokers','players','duration','teamEvery'].includes(k)?Number(e.target.value):e.target.value;if(k==='world')return wizard();if(k==='players'){document.getElementById('avatarChoices').innerHTML=avatarChoices();document.getElementById('distribution').innerHTML=distribution();}});
 document.addEventListener('click',e=>{let b=e.target.closest('button[data-action]');if(!b||b.disabled)return;if(mode==='play'&&!E.remaining(state)){tick();if(mode!=='play'||b.disabled)return;}let a=b.dataset.action,v=b.dataset.value;switch(a){case 'grade':setGrade(Number(v));break;case 'next':if(step===1&&!E.percentages(config.weights))return;step++;render();break;case 'prev':step--;render();break;case 'avatar':config.avatars[Number(b.dataset.player)]=v;document.getElementById('avatarChoices').innerHTML=avatarChoices();break;case 'start':start();break;case 'back':E.back(state,Number(v));persist();takeover=false;closeDialog();render();break;case 'jump':try{E.jump(state,b.dataset.id);persist();takeover=false;closeDialog();render();}catch(err){showDialog('Hinweis',`<p>${esc(err.message)}</p>`);}break;case 'checkRoute':case 'history':history();break;case 'guide':guide();break;
  case 'range':rangeMenu();break;
  case 'applyRange':applyRange();break;
+ case 'pause':pauseGame();break;
+ case 'resume':resumeGame();break;
  case 'grid':toggleGrid(b);break;
- case 'size':resizeWork(Number(v));break;
+ case 'size':resizeWork(Number(v),b);break;
  case 'home':confirmHome();break;
  case 'leave':home();break;
+ case 'hintPart':useHelp(v);break;
  case 'help':helpMenu();break;case 'useHelp':useHelp();break;case 'close':closeDialog();break;case 'takeover':switchPlayer();break;case 'confirmEnd':showDialog('Runde abbrechen?',`<div class="stack"><p>Euer Spielstand wird ausgewertet.</p><button class="primary" data-action="finish">Ja, beenden</button><button class="outline" data-action="close">Weiterspielen</button></div>`);break;case 'finish':finish('manual');break;case 'copy':copyReport();break;case 'download':downloadReport();break;case 'new':home();break;}});
 render();setInterval(tick,500);
 // HTTP(S) hosts may cache the app; opening index.html locally needs no service worker.

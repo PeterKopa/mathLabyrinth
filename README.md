@@ -1,5 +1,9 @@
 # mathLabyrinth
 
+[**mathLabyrinth online spielen**](https://mathlabyrinth.poisedlilac32.chatgpt.site)
+
+Die Online-Version ist privat. Nur das Konto, das die Seite veröffentlicht hat, kann sie öffnen. Lokal könnt ihr ohne Anmeldung spielen.
+
 Ein eigenständiges, kooperatives Rechenabenteuer für die **3.–5. Klasse**, nach dem Prinzip des Nebellabyrinths. Keine KI-Aufrufe, keine Benutzerkonten, keine Tracking- oder Serverabhängigkeit im Spiel.
 
 ## Starten

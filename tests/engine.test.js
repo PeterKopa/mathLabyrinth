@@ -1000,7 +1000,7 @@ test('division with remainder needs both remainders and charges one team hint',(
 });
 test('medals require success and cannot be farmed by backtracking',()=>{
  const examples=['8 × 10','7 × 9','23 × 6','266 × 3','249 × 13'];
- const rates=[[.10,.05,.02],[.25,.15,.05],[.50,.30,.15],[1,1,1],[1,1,1]];
+ const rates=[[.05,.03,.01],[.15,.09,.03],[.30,.18,.09],[1,1,1],[1,1,1]];
  for(const [i,q] of examples.entries()){
   const t={q,type:'mul',level:5-i};
   assert.equal(E.rewardLevel(t),i+1);
@@ -1321,4 +1321,144 @@ test('touch focus starts on the result even with working, after takeover, team a
  assert(E.node(ui.read()).partner);
  ui.get('result2').focus();ui.click('back','1');
  assert.equal(ui.focused(),'result');
+});
+test('possible causes are hints, with a fallback and no hint for correct results',()=>{
+ const examples=[
+  ['add','35 + 16',19,51,'Rechenzeichen verwechselt'],
+  ['add','23 + 39',63,62,'Um eins daneben'],
+  ['sub','77 − 60',16,17,'Um eins daneben'],
+  ['add','26 + 75',91,101,'Übertrag vergessen'],
+  ['sub','82 − 36',56,46,'Übertrag vergessen'],
+  ['pow','2^5',10,32,'Potenz als Malaufgabe gelesen'],
+  ['mix','(3 + 4^3) × 9 − 44',91,559,'Potenz als Malaufgabe gelesen'],
+  ['mix','(3 + 4^3) × 9 − 44',535,559,'Klammer übersehen'],
+  ['mix','3 + 4 × 2',14,11,'Punkt vor Strich'],
+  ['mul','7 × 8',65,56,'Zahlendreher'],
+  ['mul','30 × 40',120,1200,'Stellenwert verwechselt'],
+  ['div','158 : 3','52 Rest 1','52 Rest 2','Rest prüfen'],
+  ['div','158 : 3','50 Rest 8','52 Rest 2','Rest zu groß'],
+  ['sub','67 − 4',22,63,'Ursache unklar']
+ ];
+ for(const [type,task,value,expected,label] of examples){
+  assert.equal(E.possibleCause({type,task,value,expected}).label,label,task);
+  assert.equal(E.possibleCause({type,task,value:expected,expected}),null);
+ }
+});
+test('inverse tasks share difficulty and medals for new games, old rewards survive',()=>{
+ for(const grade of [3,4,5])for(let a=2;a<=20;a++)for(let b=2;b<=10;b++){
+  assert.equal(E.rewardLevel({type:'div',q:(a*b)+' : '+b,grade}),
+   E.rewardLevel({type:'mul',q:a+' × '+b,grade}));
+ }
+ const s=E.create(cfg({players:1,grade:3,weights:mix({div:100})}),23,0);
+ Object.assign(E.node(s).task,{q:'90 : 9',answer:10});
+ solve(s);
+ const [m]=E.stats(s).medals;
+ assert.equal(m.level,1);assert.equal(m.chance,.05);
+ delete s.attempts[0].rewardVersion;
+ const [legacy]=E.stats(s).medals;
+ assert.equal(legacy.level,3);assert.equal(legacy.chance,.5);
+});
+test('active clock partitions book, help, pause, review, menu and reload without overlap',()=>{
+ let s=E.create(cfg({players:1,deadEndLength:'easy'}),2,0);
+ solve(s,false,3000);
+ E.activity(s,'book',5000);
+ s=JSON.parse(JSON.stringify(s));
+ E.activity(s,'help',9000);
+ E.activity(s,undefined,11000);
+ E.back(s,1,12000);
+ E.pause(s,15000);E.resume(s,25000);
+ solve(s,true,26000);
+ E.activity(s,'menu',30000);
+ E.finish(s,'manual',31000);
+ const {timeline,errors}=E.stats(s);
+ assert.deepEqual(timeline,{active:21000,total:31000,pause:10000,
+  times:{math:7000,review:7000,book:4000,help:2000,menu:1000,unknown:0}});
+ assert.equal(errors[0].status,'Selbst verbessert');
+ const ui=playUI(s);ui.click('copy');
+ assert.match(ui.report(),/Gesamtdauer: 0:31/);
+ assert.match(ui.report(),/Wegbuch: 0:04/);
+ delete s.clock;assert.equal(E.stats(s).timeline.times.unknown,21000);
+});
+test('median ignores retries and pause time, and team time counts once in the round',()=>{
+ const s=E.create(cfg({teamEvery:3,weights:mix({add:100})}),5,0);
+ solve(s,true,2000);solve(s,true,6000);
+ assert.equal(E.stats(s).byType[0].medianMs,3000);
+ E.pause(s,7000);E.resume(s,12000);
+ pair(s,true,false,21000);
+ E.back(s,1,22000);pair(s,true,true,25000);
+ E.finish(s,'manual',25000);
+ const st=E.stats(s);
+ assert.equal(st.byType[0].medianMs,7000);
+ assert.equal(st.timeline.active,20000);
+ assert.equal(st.errors.length,1);assert.equal(st.errors[0].player,1);
+ assert.equal(st.errors[0].status,'Selbst verbessert');
+});
+function trainingSource(){
+ const s=E.create(cfg({players:1,grade:3,deadEndLength:'easy',weights:mix({add:100})}),45,0);
+ Object.assign(E.node(s).task,{q:'35 + 16',answer:51});
+ E.answer(s,19,0,'',3000);
+ E.back(s,1,4000);solve(s,true,5000);
+ for(const t of [7000,9000,20000])solve(s,true,t);
+ E.finish(s,'manual',20000);
+ return s;
+}
+test('training schedules 60/25/15 by station, preserves tasks on retry, and rewards progress',()=>{
+ const previous=trainingSource(),s=E.practiceRound(previous,87,0);
+ const counts={errors:0,slow:0,familiar:0};
+ assert.equal(s.attempts.length,0);assert.equal(s.jokers,3);
+ assert.equal(E.node(s).practiceGroup,'errors');
+ assert.notEqual(E.node(s).task.q,'35 + 16');
+ for(let i=1;i<=20;i++){
+  const n=E.node(s);
+  counts[n.practiceGroup]++;
+  assert.equal(n.task.type,'add');
+  solve(s,true,1000*i);
+  if(i===2){
+   E.back(s,1,2100);assert.equal(E.node(s).task.q,n.task.q);
+   solve(s,true,2200);
+  }
+ }
+ assert.deepEqual(counts,{errors:12,slow:5,familiar:3});
+ assert.equal(E.stats(s).badges.filter(b=>b.kind==='progress').length,1);
+ assert.equal(previous.attempts.length,5);
+ assert.equal(E.practicePlan(s),null);
+ assert.deepEqual(E.practiceRound(s,76,0,true).practice,s.practice);
+});
+test('final UI shows four sections and all three actions, no analysis during play',()=>{
+ const s=trainingSource(),ui=playUI(s);
+ const html=ui.elements.app.innerHTML;
+ assert.equal((html.match(/class="result-block"/g)||[]).length,4);
+ for(const term of ['Fehleranalyse','Rechentagebuch','Median','Rechenzeichen verwechselt','Noch einmal spielen','Fehler trainieren','Neue Einstellungen'])assert(html.includes(term),term);
+ ui.click('copy');assert.match(ui.report(),/Rechenzeichen verwechselt/);
+ ui.click('practice');
+ assert(ui.read().practice);assert.equal(ui.focused(),'result');
+ assert.doesNotMatch(ui.elements.app.innerHTML,/Fehleranalyse|Rechenzeichen verwechselt/);
+ const second=playUI(s);second.click('again');
+ assert.equal(second.read().practice,undefined);
+ assert.deepEqual(second.read().config,s.config);
+ assert.equal(second.read().attempts.length,0);
+ const third=playUI(s);third.click('new');
+ assert.match(third.elements.app.innerHTML,/Aufgaben wählen/);
+});
+test('training handles no errors, only joker tasks, and a single available category',()=>{
+ const s=E.create(cfg({players:1,weights:mix({pow:100})}),12,0);
+ assert.equal(E.practicePlan(s),null);
+ E.help(s);solve(s);
+ const t=E.practiceRound(s,16,0);
+ assert(t.practice.cycle.every(k=>k==='errors'));
+ for(let i=1;i<40;i++){assert.equal(E.node(t).task.type,'pow');solve(t,true,i*2000);}
+ E.finish(t,'manual',80000);
+ assert.match(playUI(t).elements.app.innerHTML,/data-action="practice"[^>]+disabled/);
+});
+test('three independent corrections give one extra badge, never for a joker correction',()=>{
+ for(const joker of [false,true]){
+  const s=E.create(cfg({players:1,deadEndLength:0}),18,0);
+  for(let i=0;i<3;i++){
+   solve(s,false,1000+i*3000);
+   E.back(s,1,2000+i*3000);
+   if(i===2&&joker)E.help(s);
+   solve(s,true,3000+i*3000);
+  }
+  assert.equal(E.stats(s).badges.filter(b=>b.kind==='sleuth').length,joker?0:1);
+ }
 });

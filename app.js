@@ -1,5 +1,5 @@
 (function(){'use strict';
-const VERSION='0.3.0';
+const VERSION='0.4.0';
 const E=window.MazeEngine, app=document.getElementById('app'),modal=document.getElementById('modal'),modalContent=document.getElementById('modalContent'),modalTitle=document.getElementById('modal-title'),header=document.getElementById('headerStatus');
 const STORAGE='mathLabyrinth.session.v1',CFG='mathLabyrinth.config.v1';
 const ICONS=['🐼','🧙','🐉','🦊','🛡️','🦌','⛄','🧭','🐧','🦉'];
@@ -45,9 +45,16 @@ let clearMap;
 function removeMap(){
  clearMap?.();clearMap=null;
 }
-modal.addEventListener('close',()=>{if(!modal.open)removeMap();});
-function showDialog(title,html){removeMap();modalTitle.textContent=title;modalContent.innerHTML=html;modal.scrollTop=0;if(state?.finalTaskId)lockNavigation();if(!modal.open)modal.showModal();}
-function closeDialog(){if(modal.open)modal.close();}
+function track(kind){
+ if(mode!=='play'||!state||state.endedAt!==null)return;
+ E.activity(state,kind);
+ persist();
+}
+modal.addEventListener('close',()=>{if(!modal.open){removeMap();track();}});
+function showDialog(title,html,kind='menu'){
+ track(kind);
+ removeMap();modalTitle.textContent=title;modalContent.innerHTML=html;modal.scrollTop=0;if(state?.finalTaskId)lockNavigation();if(!modal.open)modal.showModal();}
+function closeDialog(){if(modal.open){modal.close();track();}}
 document.getElementById('closeModal').addEventListener('click',closeDialog);
 function error(msg,id='error'){const d=document.getElementById(id);if(d)d.textContent=msg;}
 const percent=value=>value.toLocaleString('de-DE',{maximumFractionDigits:1})+' %';
@@ -193,11 +200,14 @@ Probe: 52 · 3 + 2 = 158</pre></details>`}
   <p>🥇 Gold gibt es im ersten Versuch, 🥈 Silber im zweiten. Mit Joker oder ab dem dritten Versuch gibt es 🥉 Bronze. Die Medaillen seht ihr am Ende, auch nach Ablauf der Uhr.</p>
   <details><summary>Wie bekomme ich Abzeichen?</summary>
   <ul><li>🔎 Fehlerdetektiv – Verbessere deinen eigenen Fehler ohne Joker.</li>
+  <li>🕵️ Spürnase – Verbessere drei eigene Fehler ohne Joker.</li>
+  <li>🌱 Trainingsstar – Löse im Training drei ähnliche Fehler- oder Jokeraufgaben gleich allein richtig.</li>
   <li>⚡ Blitzrechner – Löse fünf kleine Malaufgaben einzeln beim ersten Mal ohne Joker in zusammen unter 20 Sekunden.</li>
   <li>🔥 Deine längste Serie zählt. Ab 10 richtigen Aufgaben in Folge bist du 🥉 Rechentalent, ab 20 🥈 Rechenprofi, ab 30 🥇 Rechenmeister und ab 50 💎 Mathelegende. Eine Korrektur zählt mit. Jede Aufgabe zählt nur einmal.</li>
   <li>🧠 Potenzmeister – Löse drei Potenzaufgaben auf Anhieb.</li>
   <li>🤝 Teamhelden – Löst beide Teile beim ersten Versuch richtig.</li>
   <li>💎 Jokersparer – Spielt mit Jokern bis zum Schluss, ohne einen zu nutzen.</li></ul></details>
+  <p>Am Ende könnt ihr die Fehleranalyse aufklappen. „Fehler trainieren“ startet ein neues Labyrinth mit ähnlichen Aufgaben. Das geht auch, wenn ihr eine Aufgabe mit einem Joker gelöst habt.</p>
   <button class="primary" data-action="close">Verstanden</button></div>`);
 }
 const ranges={
@@ -313,7 +323,7 @@ function game(){
  const review=closed?`<div class="task-panel"><h3>${n.partner?'Teamaufgabe · siehe Wegbuch':formatQ(n.task.q)}</h3><span>Letzte Antwort: ${state.attempts.slice().reverse().find(a=>a.id===n.id).value}</span></div>`:'';
  header.innerHTML='<span>⏱ <span id="headerTimer" class="timer"></span></span><button class="abort pause" aria-label="Pause" data-action="pause">Ⅱ <span>Pause</span></button><button class="abort" data-action="confirmEnd">Abbrechen</button>';
  app.innerHTML=`<div class="card">
-   <div class="session"><span>${state.config.avatars.slice(0,state.config.players).map(esc).join(' ')} · ${state.attempts.length} Rechenschritte</span><span id="jewelStatus" class="jewels" aria-label="${state.jokers} Joker">${jewels()}</span></div>
+   <div class="session"><span>${state.config.avatars.slice(0,state.config.players).map(esc).join(' ')} · ${state.practice?'Training · ':''}${state.attempts.length} Rechenschritte</span><span id="jewelStatus" class="jewels" aria-label="${state.jokers} Joker">${jewels()}</span></div>
    ${scene(n,state.config)}
    <div class="game-body">
     ${n.wall?'<h2>Sackgasse</h2>':''}
@@ -364,7 +374,7 @@ function history(){
    <ol class="journal">${state.path.slice().reverse().map(id=>row(id)).join('')}</ol>
    ${old.length?`<h3>Frühere Wege</h3><ul class="journal archive">${old.map(id=>row(id)).join('')}</ul>`:''}
   </details>
- </div>`);
+ </div>`,'book');
  clearMap=window.MazeMap.attach(modalContent.querySelector('.maze-board'),model,p=>{
   document.getElementById('map-place').innerHTML=row(p.id,true);
  });
@@ -382,7 +392,7 @@ function helpMenu(){
  showDialog('Joker einsetzen?',`<div class="stack"><p>${jewels()} · ${state.jokers} übrig</p>
   <p>${wall?'Seht die Rechnung, die euch in diese Sackgasse geführt hat.':'Seht den Rechenweg. Den letzten Schritt löst ihr selbst.'} Diese Hilfe könnt ihr danach kostenlos wieder öffnen.</p>
   <button class="primary" data-action="useHelp">${wall?'Abzweig zeigen':'Rechenhilfe'} (1 Joker)</button>
-  <button class="outline" data-action="close">Keinen Joker verwenden</button></div>`);
+  <button class="outline" data-action="close">Keinen Joker verwenden</button></div>`,'help');
 }
 async function copyHelp(text,notice){
  try{
@@ -465,7 +475,7 @@ function useHelp(suffix=''){
   </div>`}
   <div class="split help-actions"><button type="button" class="outline" id="copyHelp">${wall?'Hinweis kopieren':'Rechenweg kopieren'}</button>
    <button class="outline" data-action="close">Weiterspielen</button></div>
-  <div id="helpNotice" role="status"></div></div>`);
+  <div id="helpNotice" role="status"></div></div>`,'help');
  const notice=document.getElementById('helpNotice');
  document.getElementById('copyHelp').addEventListener('click',()=>copyHelp(text,notice));
  if(!wall){
@@ -527,19 +537,19 @@ function confirmHome(){
 function seconds(ms){
  return Number.isFinite(ms)?(ms/1000).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})+' s':'–';
 }
-const timeNote='Je Aufgabe zählt hier der erste Versuch. Bei Teamaufgaben zählt für beide die Zeit bis zur gemeinsamen Abgabe. Pausen zählen nicht mit. Die Zeit läuft vom Anzeigen bis zur Abgabe, auch beim Lesen und Nachdenken. Ältere Versuche ohne Zeitmessung bleiben beim Durchschnitt außen vor.';
+const timeNote='Der Median ist die mittlere Zeit, wenn man alle Zeiten der Größe nach sortiert. Die Antwortzeit enthält auch geöffnete Fenster. Je Aufgabe zählt hier der erste Versuch. Bei Teamaufgaben zählt für beide die Zeit bis zur gemeinsamen Abgabe. Pausen zählen nicht mit. Die Zeit läuft vom Anzeigen bis zur Abgabe, auch beim Lesen und Nachdenken. Ältere Versuche ohne Zeitmessung bleiben beim Durchschnitt außen vor.';
 const learningNote='„Direkt gelöst“ zählt eigene Aufgaben, die beim ersten Versuch ohne Joker stimmen. „Selbst korrigiert“ bedeutet, dass dieselbe Person ohne Joker nachgebessert hat. Übernahmen zählen pro Abgabe und können sich mit den anderen Angaben überschneiden.';
 function learningRows(st){
  return [['Direkt gelöst',st.independent],['Mit Joker gelöst',st.withHelp],['Selbst korrigiert',st.selfCorrected],['Übernahmen',st.takeovers]];
 }
 function typeRows(st,team){
  return st.byType.map(row=>[labels[row.type],row.first?row.firstRight+'/'+row.first:'–',
-  seconds(row.averageMs),...(team?[row.jokers]:[])]);
+  seconds(row.averageMs),seconds(row.medianMs),...(team?[row.jokers]:[])]);
 }
 function typeTable(st,team){
  const rows=typeRows(st,team);
  if(!rows.length)return '<p class="muted">Noch keine Antworten.</p>';
- return '<div class="table-wrap"><table class="report-table types"><thead><tr><th>Rechenart</th><th>Direkt richtig</th><th>Ø Zeit</th>'+
+ return '<div class="table-wrap"><table class="report-table types"><thead><tr><th>Rechenart</th><th>Direkt richtig</th><th>Ø Zeit</th><th>Median</th>'+
   (team?'<th>Joker</th>':'')+'</tr></thead><tbody>'+
   rows.map(row=>'<tr>'+row.map(value=>'<td>'+esc(value)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
 }
@@ -572,20 +582,22 @@ function reportText(){
   '- Teamaufgaben bearbeitet: '+st.team,
   '- Joker genutzt: '+st.jokers+' · gefunden: '+st.found+' · übrig: '+state.jokers];
  if(state.config.players===2&&state.config.playerShare!==undefined)lines.push('- Aufgabenverteilung: '+shareText(state.config.playerShare));
+ lines.push('','## Zeitaufteilung',...timeRows(st).map(([label,value])=>'- '+label+': '+value));
+ if(state.practice)lines.push('','## Trainingsrunde',practiceInfo(state.practice));
  lines.push('','## Schatzkammer','', '- Medaillen: '+st.medals.length,'- Abzeichen: '+st.badges.length,
   ...awardLines(st).map(line=>'- '+line));
- lines.push('','## Aufgabenmix (gewünscht / Erstantworten)');
+ lines.push('',state.practice?'## Aufgabenmix im Training (Erstantworten)':'## Aufgabenmix (gewünscht / Erstantworten)');
  const shares=E.percentages(state.config.weights);
  for(const k of E.TYPES){
   const row=st.byType.find(r=>r.type===k);
   if(!row&&!E.typesFor(state.config.grade).includes(k))continue;
-  lines.push('- '+labels[k]+': '+percent(shares[k]??0)+' / '+(row?.first??0)+' Aufgaben ('+(row?.firstRight??0)+' richtig)');
+  lines.push('- '+labels[k]+': '+(state.practice?'':percent(shares[k]??0)+' / ')+(row?.first??0)+' Aufgaben ('+(row?.firstRight??0)+' richtig)');
  }
  function breakdown(data,team){
   for(const [name,value] of learningRows(data))lines.push('- '+name+': '+value);
   if(!data.byType.length)return;
-  lines.push('','| Rechenart | Direkt richtig | Ø Zeit |'+(team?' Joker |':''),
-   '| --- | --- | --- |'+(team?' --- |':''));
+  lines.push('','| Rechenart | Direkt richtig | Ø Zeit | Median |'+(team?' Joker |':''),
+   '| --- | --- | --- | --- |'+(team?' --- |':''));
   for(const row of typeRows(data,team))lines.push('| '+row.join(' | ')+' |');
  }
  lines.push('','## Nach Rechenart','',timeNote,'',learningNote,'');
@@ -601,6 +613,9 @@ function reportText(){
   lines.push('','## Noch einmal üben');
   for(const r of st.repeat)lines.push('- '+r.task+' · '+person(r.player)+' · '+r.reason);
  }
+ lines.push('','## Fehleranalyse',errorNote);
+ if(!st.errors.length)lines.push('Keine falschen Antworten.');
+ for(const e of st.errors)lines.push('- Nr. '+e.number+' · '+person(e.player)+' · '+e.task+' = '+e.expected+' · Eingabe '+e.value+' · '+e.status+' · '+e.label+' · '+e.tip);
  lines.push('','## Rechnungen','| Nr. | Spieler | Rechnung | Antwort | Lösung | Ergebnis | Joker | Rechenweg | Zeit | Übernommen |','| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
  const written=[];
  for(const [i,a] of state.attempts.entries()){
@@ -618,7 +633,7 @@ const metals={gold:['🥇','Gold'],silver:['🥈','Silber'],bronze:['🥉','Bron
 const titles={mul:'Malprofi',div:'Teilprofi',add:'Plusprofi',sub:'Minusprofi',pow:'Potenzprofi',
  mix:'Meister der Klammern',team:'Gemeinsam gelöst'};
 const badgeNames={
- detective:'🔎 Fehlerdetektiv',speed:'⚡ Blitzrechner',series:'🔥 Rechenserie',
+ sleuth:'🕵️ Spürnase',progress:'🌱 Trainingsstar',detective:'🔎 Fehlerdetektiv',speed:'⚡ Blitzrechner',series:'🔥 Rechenserie',
  powers:'🧠 Potenzmeister',team:'🤝 Teamhelden',saver:'💎 Jokersparer'
 };
 const recipient=n=>n==null?'Team':person(n);
@@ -626,7 +641,7 @@ function medalInfo(m){
  const [icon,metal]=metals[m.metal];
  const title=m.metal==='bronze'?'Hartnäckiger Rechenheld':titles[m.type]??'Rechenheld';
  const time=Number.isFinite(m.elapsedMs)?(m.elapsedMs>=60000?fmt(Math.round(m.elapsedMs/1000))+' min':seconds(m.elapsedMs)):'Zeit unbekannt';
- const chance=E.medalChance(m.level,m.attempt);
+ const chance=m.chance??E.medalChance(m.level,m.attempt);
  const why=m.legacy?'Früherer Fund':chance===1?'Garantierte Medaille':'Fundchance '+Math.round(chance*100)+' %';
  return {icon,metal,title,who:recipient(m.player)+' · '+m.title,
   difficulty:E.DIFFICULTY[m.level]+' · '+why+' · Klasse '+m.grade,
@@ -669,40 +684,81 @@ function treasure(st){
   <p>${state.config.players===2?'Teamaufgaben bearbeitet: '+st.team+' · ':''}Joker übrig: ${state.jokers}</p>
  </section>`;
 }
-function end(){
- const st=E.stats(state),win=state.reason==='exit';
- header.textContent='Auswertung · v'+VERSION;
- const first=new Map();
- for(const a of state.attempts){
-  const key=E.attemptKey(a);
-  if(!first.has(key))first.set(key,a);
- }
- const mistakes=[...first.values()].filter(a=>!E.isCorrect(a));
- app.innerHTML=`<div class="card">${scene({treasure:true,title:'Die Schatzkammer'},state.config)}
-  <div class="body stack">
-  <h1>${win?'Geschafft!':state.reason==='time'?'Die Zeit ist um':'Runde beendet'}</h1>
-  <p>${win?'Der Nebel weicht. Ihr habt den Ausgang gefunden!':'Euer tatsächlicher Spielstand und die bisherigen Antworten bleiben erhalten.'}</p>${treasure(st)}
-  <div class="report-metrics">
-  <div class="metric"><span class="muted">Spielzeit</span><strong>${fmt(st.seconds)}</strong></div>
-  <div class="metric"><span class="muted">Antworten richtig</span><strong>${st.right}/${st.attempts}</strong></div>
-  <div class="metric"><span class="muted">Sackgassen</span><strong>${st.walls}</strong></div>
-  <div class="metric"><span class="muted">Joker verbraucht</span><strong>${st.jokers}</strong></div></div>
-  <button class="outline" data-action="history">🗺 Wegbuch ansehen</button>
-  ${learningSummary(st)}
-  <h2>Spieler</h2>
-  <table class="report-table"><thead><tr><th>Spieler</th><th class="num">Erstantworten</th><th class="num">Alle Antworten</th></tr></thead>
-  <tbody>${st.per.map(p=>`<tr><td>${esc(person(p.player))}<br><small>Längste Serie: ${p.bestStreak}</small></td><td class="num">${p.firstRight}/${p.first}</td><td class="num">${p.right}/${p.total}</td></tr>`).join('')}</tbody></table>
-  <h2>Fehlerkontrolle</h2>
-  <p>${st.corrected} korrigierte Erstantworten · ${st.returns} Rückkehrentscheidungen</p>
-  ${mistakes.length?`<div class="table-wrap">
-  <table class="report-table"><thead><tr><th>Rechnung</th><th>Erste Antwort</th><th>Lösung</th></tr></thead>
-  <tbody>${mistakes.map(a=>`<tr><td>${formatQ(a.task)}</td><td>${a.value}${writtenWork(a.work)}</td><td class="ok">${a.expected}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Keine falsche Erstantwort.</p>'}
-  ${workSummary()}
-  <div class="split"><button class="primary" data-action="copy">Bericht kopieren</button><button class="outline" data-action="download">Bericht speichern</button></div>
-  <button class="outline wide" data-action="new">Neue Runde</button><p class="notice" id="copyNotice" role="status"></p></div></div>`;
+function timeRows(st){
+ const {times,active,pause}=st.timeline;
+ const names={math:'Rechnen',review:'Fehlersuche und Rückwege',book:'Wegbuch',help:'Jokerhilfe',menu:'Sonstige Menüs',unknown:'Nicht zugeordnet'};
+ const keys=Object.keys(names).filter(k=>k!=='unknown'||times.unknown);
+ // Spread rounding over the displayed seconds so the parts add up exactly.
+ const whole=keys.map(k=>Math.floor(times[k]/1000));
+ const spare=Math.floor(active/1000)-whole.reduce((a,b)=>a+b,0);
+ keys.map((k,i)=>({i,ms:times[k]%1000})).sort((a,b)=>b.ms-a.ms).slice(0,spare).forEach(({i})=>whole[i]++);
+ const paused=Math.floor(pause/1000);
+ return [...keys.map((k,i)=>[names[k],fmt(whole[i])]),['Aktive Spielzeit',fmt(st.seconds)],
+  ['Pause',fmt(paused)],['Gesamtdauer',fmt(st.seconds+paused)]];
 }
+function timePanel(st){
+ return `<h3>Wofür ging die Zeit drauf?</h3>
+  <dl class="time-list">${timeRows(st).map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
+  <p class="muted">Fehlersuche zählt an Mauern und an erneut besuchten Aufgaben. Offene Fenster zählen getrennt. Jede Sekunde zählt nur einmal.</p>`;
+}
+const errorNote='Die Hinweise sind Vermutungen. Nur ihr wisst, wie ihr gerechnet habt.';
+function errorPanel(st){
+ if(!st.errors.length)return `<p>${st.attempts?'Keine falsche Erstantwort. Alle Antworten waren richtig.':'Noch keine Antworten.'}</p>`;
+ const counts=new Map();
+ for(const e of st.errors)counts.set(e.label,(counts.get(e.label)||0)+1);
+ return `<p>${errorNote}</p>
+  <div class="loot">${[...counts].map(([label,count])=>`<span>${count} × ${label}</span>`).join('')}</div>
+  <p>${st.corrected} korrigierte Erstantworten · ${st.returns} Rückkehrentscheidungen</p>
+  <ul class="mistakes">${st.errors.map(e=>`<li>
+   <small>Nr. ${e.number} · ${esc(person(e.player))} · ${e.status}</small>
+   <strong>${formatQ(e.task)} = ${esc(e.expected)}</strong>
+   <p>Eingabe ${esc(e.value)} · ${e.label}</p><p>${esc(e.tip)}</p></li>`).join('')}</ul>`;
+}
+function diary(){
+ return `<button class="outline" data-action="history">🗺 Wegbuch ansehen</button>
+  <ol class="diary">${state.attempts.map(a=>`<li><strong>${formatQ(a.task)}</strong> · ${esc(person(a.player))} · ${seconds(a.elapsedMs)}
+   <p>${E.isCorrect(a)?'Richtig':'Eingabe '+esc(a.value)+' · Lösung'} · ${esc(a.expected)}${a.helped?' · Joker':''}</p>
+   ${a.work&&!a.workCheck?writtenWork(a.work):''}</li>`).join('')}</ol>${workSummary()}`;
+}
+function practiceInfo(plan){
+ if(!plan)return 'Für diese Runde gibt es keine passenden Fehler oder Jokeraufgaben zum Üben.';
+ const share=k=>Math.round(100*plan.cycle.filter(v=>v===k).length/plan.cycle.length);
+ return ['errors','slow','familiar'].filter(k=>share(k)).map(k=>share(k)+' % '+({errors:'ähnliche Fehler- und Jokeraufgaben',slow:'Aufgaben wie die längeren Rechnungen',familiar:'vertraute Aufgaben'})[k]).join(' · ');
+}
+function end(){
+ const st=E.stats(state),win=state.reason==='exit',plan=E.practicePlan(state);
+ header.textContent='Auswertung · v'+VERSION;
+ const rate=st.first?percent(Math.round(st.firstRight*1000/st.first)/10):'–';
+ app.innerHTML=`<div class="card">${scene({treasure:true,title:'Die Schatzkammer'},state.config)}
+  <div class="body stack results">
+  <h1>${win?'Geschafft!':state.reason==='time'?'Die Zeit ist um':'Runde beendet'}</h1>
+  <p>${win?'Ihr habt den Ausgang gefunden! ':''}${st.firstRight} von ${st.first} gleich richtig · ${fmt(st.seconds)} Spielzeit</p>
+  <details class="result-block"><summary>🏆 Schatzkammer <small>${st.medals.length} ${st.medals.length===1?'Medaille':'Medaillen'} · ${st.badges.length} Abzeichen</small></summary>${treasure(st)}</details>
+  <details class="result-block"><summary>📊 Spielstatistik <small>${rate} im ersten Versuch</small></summary>
+   <div class="stack">
+    <p>${st.right}/${st.attempts} Antworten richtig · ${st.walls} Sackgassen · Joker verbraucht: ${st.jokers}</p>
+    ${timePanel(st)}${learningSummary(st)}
+    <h3>Spieler</h3>
+    <div class="table-wrap"><table class="report-table"><thead><tr><th>Spieler</th><th>Erstantworten</th><th>Alle Antworten</th></tr></thead>
+    <tbody>${st.per.map(p=>`<tr><td>${esc(person(p.player))}<br><small>Längste Serie: ${p.bestStreak}</small></td><td>${p.firstRight}/${p.first}</td><td>${p.right}/${p.total}</td></tr>`).join('')}</tbody></table></div>
+   </div>
+  </details>
+  <details class="result-block"><summary>🔎 Fehleranalyse <small>${st.errors.length} ${st.errors.length===1?'falsche Antwort':'falsche Antworten'}</small></summary>
+   <div class="stack">${errorPanel(st)}</div></details>
+  <details class="result-block"><summary>📖 Rechentagebuch <small>${st.attempts} ${st.attempts===1?'Antwort':'Antworten'}</small></summary>
+   <div class="stack">${diary()}</div></details>
+  <div class="round-actions">
+   <button class="primary" data-action="again">🔄 Noch einmal spielen</button>
+   <button class="outline" data-action="practice" aria-describedby="practiceInfo" ${plan?'':'disabled'}>🎯 Fehler trainieren</button>
+   <button class="outline" data-action="new">⚙️ Neue Einstellungen</button>
+  </div>
+  <p class="muted" id="practiceInfo">${plan?'Training mit neuen Aufgaben · ':''}${practiceInfo(plan)}</p>
+  <div class="split"><button class="outline" data-action="copy">Bericht kopieren</button><button class="outline" data-action="download">Bericht speichern</button></div>
+  <p class="notice" id="copyNotice" role="status"></p></div></div>`;
+}
+
 function render(){if(mode==='setup')wizard();else if(mode==='pause')pausePanel();else if(mode==='play')game();else end();}
-function start(){try{E.validate(config);save(CFG,config);let seed=new Uint32Array(1);if(window.crypto?.getRandomValues)crypto.getRandomValues(seed);else seed[0]=Date.now()>>>0;state=E.create(config,seed[0]);mode='play';takeover=false;persist();render();}catch(e){showDialog('Einstellungen',`<p>${esc(e.message)}</p>`);}}
+function start(training=false){try{E.validate(config);save(CFG,config);let seed=new Uint32Array(1);if(window.crypto?.getRandomValues)crypto.getRandomValues(seed);else seed[0]=Date.now()>>>0;state=training||state?.practice?E.practiceRound(state,seed[0],Date.now(),!training):E.create(config,seed[0]);mode='play';takeover=false;persist();render();}catch(e){showDialog('Einstellungen',`<p>${esc(e.message)}</p>`);}}
 function finish(reason){E.finish(state,reason);persist();closeDialog();mode='end';render();}
 function lockNavigation(){
  document.querySelectorAll('[data-action=pause],[data-action=back],[data-action=jump],[data-action=range],[data-action=applyRange],#replaceTask')
@@ -824,7 +880,11 @@ document.addEventListener('click',e=>{let b=e.target.closest('button[data-action
  case 'home':confirmHome();break;
  case 'leave':home();break;
  case 'hintPart':useHelp(v);break;
- case 'help':helpMenu();break;case 'useHelp':useHelp();break;case 'close':closeDialog();break;case 'takeover':switchPlayer();break;case 'confirmEnd':showDialog('Runde abbrechen?',`<div class="stack"><p>Euer Spielstand wird ausgewertet.</p><button class="primary" data-action="finish">Ja, beenden</button><button class="outline" data-action="close">Weiterspielen</button></div>`);break;case 'finish':finish('manual');break;case 'copy':copyReport();break;case 'download':downloadReport();break;case 'new':home();break;}});
+ case 'help':helpMenu();break;case 'useHelp':useHelp();break;case 'close':closeDialog();break;case 'takeover':switchPlayer();break;case 'confirmEnd':showDialog('Runde abbrechen?',`<div class="stack"><p>Euer Spielstand wird ausgewertet.</p><button class="primary" data-action="finish">Ja, beenden</button><button class="outline" data-action="close">Weiterspielen</button></div>`);break;case 'finish':finish('manual');break;case 'copy':copyReport();break;case 'download':downloadReport();break;case 'again':case 'practice':
+  if(mode==='end'){config=setupConfig(state.config);start(a==='practice');}
+  break;
+ case 'new':home();break;}});
+if(mode==='play'&&(!state.clock||!['math','review'].includes(state.clock.kind)))track();
 render();setInterval(tick,500);
 // HTTP(S) hosts may cache the app; opening index.html locally needs no service worker.
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});

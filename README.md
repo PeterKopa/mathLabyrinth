@@ -39,6 +39,15 @@ Alternativ statisch hosten, z. B. lokal mit `python3 -m http.server 8000` im Rep
 - **Abbrechen** führt nach Bestätigung zur Auswertung. Der Spielname oben links führt zur Startseite. Während des Spiels müsst ihr das Verlassen ohne Auswertung bestätigen.
 - Über den kopierbaren Spielbericht könnt ihr Antworten, Rechenwege, Fehler, Korrekturen und die Teamstatistik nachlesen. Die App speichert die Runde nach Möglichkeit im Browser. Löschen der Browserdaten entfernt den Spielstand.
 
+### Auswertung und Trainingsrunde
+
+Vier aufklappbare Bereiche zeigen eure **Schatzkammer**, die **Spielstatistik**, die **Fehleranalyse** und das **Rechentagebuch**. Ihr könnt sofort noch einmal spielen, mit neuen Einstellungen starten oder Fehler trainieren. Wenn ihr den Bericht behalten möchtet, kopiert oder speichert ihn vor dem Start der neuen Runde.
+
+- Die Fehleranalyse nennt erst nach dem Spiel mögliche Erklärungen für falsche Antworten. Sie erkennt unter anderem verwechselte Zeichen, Zahlendreher, fehlende Überträge, Abweichungen um eins und Fehler bei Potenzen oder Klammern. Mehrere Rechenwege können zum selben Ergebnis führen. Die Hinweise sind Vermutungen und beeinflussen keine Belohnung.
+- „Fehler trainieren“ verwendet neue Aufgaben derselben Rechenart mit möglichst ähnlicher Schwierigkeit. Die Klassenstufe, die Zahlenbereiche, die Dauer und die Teamregeln bleiben erhalten. Auch korrigierte Fehler und Aufgaben mit Joker zählen. Ohne passende Aufgabe bleibt die Schaltfläche inaktiv.
+- Von 20 neuen Stationen üben 12 solche Aufgaben (60 %), 5 orientieren sich an längeren Rechnungen (25 %) und 3 an bereits gelösten Aufgaben (15 %). Eine Teamstation zählt einmal. Fehlt eine Gruppe, teilen sich die übrigen ihren Anteil im gleichen Verhältnis. Für längere Rechnungen zählen richtige Einzelaufgaben ohne Hilfe ab dem 1,5-Fachen des Zeitmedians derselben Rechenart. Im Training gilt dieser Mix anstelle der normalen Gewichtung.
+- „Noch einmal spielen“ startet mit leeren Zählern und denselben Einstellungen. Im Training bleibt dabei auch die Aufteilung erhalten. Alle Berechnungen laufen lokal im Browser.
+
 ### Schatzkammer und Spielbericht
 
 Die Schatzkammer öffnet sich bei einem Sieg, nach Zeitablauf und beim bestätigten Abbruch mit Auswertung. Wer über den Spielnamen die Runde ausdrücklich löscht, verwirft den Spielstand.
@@ -49,13 +58,13 @@ Pro Station zählt nur die erste vollständig richtige Abgabe. Bei einer Teamauf
 
 | Schwierigkeit | Beispiel für Klasse 5 | 1. Versuch | 2. Versuch | Ab 3. Versuch | Jokerfund |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Sehr leicht | 8 × 10 | 10 % | 5 % | 2 % | 5 % |
-| Leicht | 7 × 9 | 25 % | 15 % | 5 % | 10 % |
-| Mittel | 23 × 6 | 50 % | 30 % | 15 % | 18 % |
+| Sehr leicht | 8 × 10 | 5 % | 3 % | 1 % | 5 % |
+| Leicht | 7 × 9 | 15 % | 9 % | 3 % | 10 % |
+| Mittel | 23 × 6 | 30 % | 18 % | 9 % | 18 % |
 | Schwer | 266 × 3 | 100 % | 100 % | 100 % | 28 % |
 | Sehr schwer | 249 × 13 | 100 % | 100 % | 100 % | 40 % |
 
-Für die Schwierigkeit zählen die Klasse beim Erstellen der Aufgabe, die Rechenart und die Zahlen, bei Plus und Minus auch die Überträge. Klammeraufgaben mit Potenzen sind schwer, mit zusätzlicher Subtraktion sehr schwer. Die Zeit beeinflusst die Medaillenchance nicht. In Klasse 3 ist 29 + 8 leicht, 82 + 60 und 6 × 7 sind mittel. Bei 26 + 75 und 56 + 77 gibt es zwei Überträge. Beide zählen als schwer und bringen bei richtiger Lösung sicher eine Medaille.
+Eine Division ohne Rest ist so schwer wie ihre passende Malaufgabe. Mit Rest steigt die Schwierigkeit um eine Stufe bis höchstens „Sehr schwer“. Für die Schwierigkeit zählen die Klasse beim Erstellen der Aufgabe, die Rechenart und die Zahlen, bei Plus und Minus auch die Überträge. Klammeraufgaben mit Potenzen sind schwer, mit zusätzlicher Subtraktion sehr schwer. Die Zeit beeinflusst die Medaillenchance nicht. In Klasse 3 ist 29 + 8 leicht, 82 + 60 und 6 × 7 sind mittel. Bei 26 + 75 und 56 + 77 gibt es zwei Überträge. Beide zählen als schwer und bringen bei richtiger Lösung sicher eine Medaille.
 
 - 🥇 **Gold** gibt es für den ersten Versuch ohne Joker.
 - 🥈 **Silber** gibt es für den zweiten Versuch ohne Joker.
@@ -66,6 +75,8 @@ Für die Schwierigkeit zählen die Klasse beim Erstellen der Aufgabe, die Rechen
 ### Abzeichen
 
 - **Fehlerdetektiv** gibt es für jede zunächst falsche Teil- oder Einzelaufgabe, die dieselbe Person ohne Joker und ohne Spielerwechsel selbst korrigiert.
+- **Spürnase** gibt es für drei selbstständige Korrekturen in einer Runde.
+- **Trainingsstar** gibt es für drei eigene Aufgaben aus der Fehler- und Jokergruppe, die im Training beim ersten Versuch ohne Hilfe gelingen.
 - **Blitzrechner** gibt es für fünf kleine Malaufgaben beim ersten Versuch ohne Joker in zusammen unter 20 Sekunden. Es zählen die eigenen Einzelaufgaben. Andere Rechenarten dürfen dazwischenliegen.
 - **Rechenserie** – Jede Person erhält das höchste erreichte Abzeichen. Ab 10 richtigen Aufgaben in Folge gibt es 🥉 Rechentalent, ab 20 🥈 Rechenprofi, ab 30 🥇 Rechenmeister und ab 50 💎 Mathelegende. Jeder Fehler beendet die eigene Serie. Eine richtige Korrektur zählt mit. Schon gelöste Aufgaben zählen beim Wiederholen kein zweites Mal. Die Auswertung zeigt auch kürzere Serien an.
 - **Potenzmeister** gibt es für drei Potenzaufgaben, die beim ersten Mal stimmen.
@@ -88,6 +99,10 @@ Die Auswertung zeigt für jede Rechenart und Person, wie viele erste Antworten s
 Die Stufe beeinflusst nur die Länge der Sackgassen. Die Klassenstufe und der Aufgabenmix bleiben unabhängig davon.
 
 ### Zeit und Schwierigkeit
+
+Die Zeitübersicht ordnet jeden Abschnitt nur einmal zu. Eine neue Aufgabe zählt als Rechenzeit. An Mauern und an bereits bearbeiteten Stationen zählt die Zeit als Fehlersuche. Das Wegbuch, die Jokerfenster und andere Menüs haben eigene Zeiten. Aktive Spielzeit und Pausen ergeben zusammen die Gesamtdauer. Für frühere Spielstände kann Zeit ohne Aufteilung übrig bleiben.
+
+Die Antwortzeit pro Aufgabe umfasst weiterhin die Zeit von der Anzeige bis zur Abgabe einschließlich geöffneter Fenster und ohne Pausen. Sie ist eine eigene Messung. Neben dem Durchschnitt steht der Median der Erstversuche. Er ist der mittlere Wert der sortierten Zeiten, bei gerader Anzahl der Durchschnitt der beiden mittleren Werte.
 
 Die Uhr läuft ab dem Betreten des Labyrinths **5 bis 40 Minuten**, auch im Wegbuch und in Menüs. Die Strecke wächst bei Bedarf. Der Hauptweg wird im Lauf der Zeit schwerer, auf Nebenwegen werden die Aufgaben leichter.
 

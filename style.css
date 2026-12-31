@@ -215,3 +215,31 @@
 .medal-icon{font-size:1.75rem;line-height:1.15}
 .medal-equation{display:block;color:var(--forest);font-size:1.2rem;margin:6px 0}
 .badge-list li{background:#f6faf3;color:var(--forest)}
+
+/* Round summary */
+.results{gap:10px}
+.result-block{border:1px solid var(--line);border-radius:16px;min-width:0;background:var(--paper)}
+.result-block>summary{cursor:pointer;padding:15px 16px;font-weight:750;color:var(--forest)}
+.result-block>summary small{float:right;color:var(--muted);font-weight:550}
+.result-block[open]>summary{border-bottom:1px solid var(--line)}
+.result-block>.stack,.result-block>.treasure{margin:0;padding:14px}
+.round-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.round-actions button{white-space:normal;line-height:1.28;min-height:54px}
+.results .muted{font-size:14px;line-height:1.45}
+.time-list{margin:0;font-variant-numeric:tabular-nums}
+.time-list div{display:flex;justify-content:space-between;padding:6px;border-bottom:1px solid var(--line)}
+.time-list dd{margin:0;font-weight:700}
+.time-list div:last-child{background:#edf5ee;border-radius:8px;color:var(--forest);font-weight:700}
+.mistakes,.diary{margin:0;padding:0;display:grid;gap:8px}
+.mistakes li,.diary li{padding:10px;border-radius:10px;background:#f4f6ef;line-height:1.5;overflow-wrap:anywhere}
+.mistakes{list-style:none}
+.mistakes strong{display:block;font-size:19px}
+.mistakes small{color:var(--muted)}
+.diary{list-style-position:inside;max-height:48vh;overflow:auto}
+.results .loot span{white-space:normal}
+@media(max-width:620px){
+ .round-actions{grid-template-columns:1fr}
+ .result-block>summary small{display:block;float:none;margin:4px 0 0 18px}
+ .result-block>.stack{padding:10px}
+ .results .learning-grid{grid-template-columns:1fr}
+}

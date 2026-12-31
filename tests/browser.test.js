@@ -252,9 +252,11 @@ for(const type of [chromium,webkit])test(type.name()+': school notation and end-
   assert.equal(s.path.at(-1),'m4');
   await page.locator('[data-action=confirmEnd]').click();
   await page.locator('[data-action=finish]').click();
+  await page.locator('.result-block > summary').filter({hasText:'Rechentagebuch'}).click();
   await page.getByText('Hinweise zum Rechenweg (2)').click();
   assert(await page.getByText(/Summe noch als letzte Zeile/).isVisible());
-  assert(await page.getByText('Keine falsche Erstantwort.').isVisible());
+  await page.locator('.result-block > summary').filter({hasText:'Fehleranalyse'}).click();
+  assert(await page.getByText(/Keine falsche Erstantwort/).isVisible());
  }finally{await browser?.close();server.close();}
 });
 
@@ -298,6 +300,7 @@ for(const type of [chromium,webkit])test(type.name()+': squared paper, school di
   await page.locator('#answerForm button[type=submit]').click();
   await page.locator('[data-action=confirmEnd]').click();
   await page.locator('[data-action=finish]').click();
+  await page.locator('.result-block > summary').filter({hasText:'Rechentagebuch'}).click();
   await page.getByText('Rechenschritte stimmen (1)').click();
   assert.equal(await page.locator('.work-copy.squared').textContent(),text);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -387,7 +390,16 @@ for(const type of [chromium,webkit])test(type.name()+': shared hints, pause and 
   assert.equal((await get()).jokers,2);
   await action('confirmEnd').click();await action('finish').click();
   assert(await page.locator('.atlas-7').isVisible());
+  const sections=page.locator('.result-block > summary');
+  assert.equal(await sections.count(),4);
+  await sections.filter({hasText:'Schatzkammer'}).click();
   assert.match(await page.locator('.treasure').innerText(),/Medaillen/);
+  await sections.filter({hasText:'Spielstatistik'}).click();
+  assert(await page.locator('.time-list').isVisible());
+  assert(await action('practice').isEnabled());
+  await action('practice').click();
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'result');
+  assert.equal((await get()).attempts.length,0);
   assert(await fits());
  }finally{await browser?.close();server.close();}
 });

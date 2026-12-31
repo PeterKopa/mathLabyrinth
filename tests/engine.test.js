@@ -999,11 +999,14 @@ test('division with remainder needs both remainders and charges one team hint',(
  assert.equal(E.stats(s).withHelp,2);
 });
 test('medals require success and cannot be farmed by backtracking',()=>{
- for(let level=1;level<=5;level++){
-  const t={level};
-  assert.equal(E.medalChance(t,1),[0,.15,.25,.40,.60,.80][level]);
-  assert.equal(E.medalChance(t,3),E.medalChance(t,1)/4);
-  assert.equal(E.refillChance(t),[0,.05,.10,.18,.28,.40][level]);
+ const examples=['8 × 10','7 × 9','23 × 6','266 × 3','249 × 13'];
+ const rates=[[.10,.05,.02],[.25,.15,.05],[.50,.30,.15],[1,1,1],[1,1,1]];
+ for(const [i,q] of examples.entries()){
+  const t={q,type:'mul',level:5-i};
+  assert.equal(E.rewardLevel(t),i+1);
+  assert.equal(E.rewardLevel({...t,level:1}),i+1);
+  for(const n of [1,2,3,7])assert.equal(E.medalChance(i+1,n),rates[i][Math.min(3,n)-1]);
+  assert.equal(E.refillChance(t),[.05,.10,.18,.28,.40][i]);
  }
  const s=E.create(cfg({deadEndLength:0}),23,0);
  solve(s,false);
@@ -1134,7 +1137,103 @@ test('all endings show the hidden rewards in the chamber and in the copyable rep
   assert.match(ui.elements.app.innerHTML,/Medaillen <b>1/);
   ui.click('copy');
   assert.match(ui.report(),/Medaillen: 1/);
-  assert.match(ui.report(),/Fehlerdetektiv“: 1/);
+  assert.match(ui.report(),/Fehlerdetektiv .*verbessert/);
   assert.match(ui.report(),/2\. Versuch/);
+ }
+});
+
+test('guaranteed medals, metal and explanation match actual questions, even on a late finish',()=>{
+ for(const [attempt,helped,metal] of [[1,false,'gold'],[2,false,'silver'],[3,false,'bronze'],[1,true,'bronze'],[2,true,'bronze']]){
+  const s=E.create(cfg({players:1,duration:5,deadEndLength:1}),101,0);
+  Object.assign(E.node(s).task,{q:'266 × 3',answer:798,type:'mul',kind:'mul-large',level:1});
+  for(let i=1;i<attempt;i++){solve(s,false,1000*i);E.back(s,1,1000*i+50);}
+  if(helped)E.help(s);
+  solve(s,true,301000);
+  const st=E.stats(s),m=st.medals[0];
+  assert.equal(st.medals.length,1);assert.equal(m.metal,metal);
+  assert.equal(m.level,4);assert.equal(m.attempt,attempt);assert.equal(m.helped,helped);
+  assert.deepEqual(m.equations,['266 × 3 = 798']);
+  assert.deepEqual(E.stats(JSON.parse(JSON.stringify(s))).medals,st.medals);
+  const ui=playUI(s);
+  assert.match(ui.elements.app.innerHTML,/266 × 3 = 798/);
+  assert.match(ui.elements.app.innerHTML,/Schwer · Garantierte Medaille/);
+  ui.click('copy');
+  assert(ui.report().includes(attempt+'. Versuch '+(helped?'mit':'ohne')+' Joker'));
+  assert.doesNotMatch(ui.report(),/undefined|NaN/);
+ }
+});
+test('a saved hard solution earns gold, old lucky medals stay, incorrect work is never rewarded',()=>{
+ const s=E.create(cfg({players:1}),44,0);
+ const submit=(q,type,answer,t,correct=true)=>{
+  Object.assign(E.node(s).task,{q,type,answer});
+  solve(s,correct,t);
+ };
+ submit('8 × 10','mul',80,2400);
+ s.medals=[{id:'m0',player:0,attempt:1}];
+ submit('(4 + 4^3) × 3','mix',204,90700);
+ submit('(3 + 4^3) × 9 − 44','mix',559,95000,false);
+ E.finish(s,'manual',95001);
+ const medals=E.stats(s).medals;
+ assert.deepEqual(medals.map(m=>m.level),[1,4]);
+ assert.equal(medals[1].elapsedMs,88300);
+ const ui=playUI(s);ui.click('copy');
+ assert.match(ui.report(),/Gold – Meister der Klammern.*204.*1:28 min/);
+});
+test('team medal uses the harder half and Teamhelden requires two correct first answers',()=>{
+ for(const failed of [false,true]){
+  const s=E.create(cfg({teamEvery:3,deadEndLength:1}),11,0);
+  solve(s,true,1000);solve(s,true,2000);
+  const n=E.node(s);
+  Object.assign(n.task,{type:'mul',q:'2 × 7',answer:14});
+  Object.assign(n.partner,{type:'mul',q:'249 × 13',answer:3237});
+  if(failed){pair(s,true,false,3000);E.back(s,1,3500);}
+  pair(s);
+  const st=E.stats(s),m=st.medals.find(x=>x.id===n.id);
+  assert.equal(m.level,5);assert.equal(m.player,null);
+  assert.equal(m.metal,failed?'silver':'gold');
+  assert.deepEqual(m.equations,['2 × 7 = 14','249 × 13 = 3237']);
+  assert.equal(st.badges.some(b=>b.kind==='team'),!failed);
+ }
+});
+test('personal badges count unique tasks and the strict 20 second boundary',()=>{
+ for(const ms of [3999,4000]){
+  const s=E.create(cfg({players:1}),14,0);
+  for(let i=1;i<=13;i++){
+   Object.assign(E.node(s).task,i<=5?{kind:'mul-small',type:'mul',q:'3 × 7',answer:21}:{kind:'pow',type:'pow',q:'2^5',answer:32});
+   solve(s,true,i*ms);
+  }
+  E.finish(s,'time',2400000);
+  const badges=E.stats(s).badges.map(b=>b.kind);
+  assert.equal(badges.includes('speed'),ms<4000);
+  assert.deepEqual(badges.filter(b=>b!=='speed').sort(),['powers','saver','series']);
+ }
+ const s=E.create(cfg({players:2}),42,0);
+ for(let i=1;i<=5;i++){
+  Object.assign(E.node(s).task,{type:'pow',q:'2^5',answer:32});
+  solve(s,true,i*1000);
+  E.back(s,1,i*1000+1);solve(s,true,i*1000+2);
+ }
+ E.finish(s,'manual',6000);
+ assert.deepEqual(E.stats(s).badges.map(b=>[b.kind,b.player]),[['powers',0]]);
+});
+test('Jokersparer needs a completed game with jokers available and none spent',()=>{
+ for(const [jokers,used] of [[0,false],[2,true],[1,false]]){
+  const s=E.create(cfg({jokers}),42,0);
+  if(used)E.help(s);
+  solve(s,true,2401000);
+  assert.equal(E.stats(s).badges.some(b=>b.kind==='saver'),jokers>0&&!used);
+ }
+});
+test('release notes, displayed version, offline cache and packaged assets match',()=>{
+ const fs=require('node:fs'),version=require('../package.json').version;
+ const read=file=>fs.readFileSync(require.resolve('../'+file),'utf8');
+ assert(read('app.js').includes("const VERSION='"+version+"'"));
+ const sw=read('sw.js');
+ assert(sw.includes('mathlabyrinth-v'+version+"'"));
+ assert(read('releases/v'+version+'.md').includes('mathLabyrinth-v'+version+'.zip'));
+ const workflow=read('.github/workflows/release.yml');
+ for(const [,file] of sw.matchAll(/'\.\/([^']+)'/g)){
+  assert(fs.existsSync(require.resolve('../'+file)));
+  assert(workflow.includes(file),file);
  }
 });

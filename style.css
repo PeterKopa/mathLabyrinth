@@ -204,3 +204,14 @@
  .header-status .timer{font-size:14px}
  .header-status .abort{font-size:12px;padding:6px 5px}
 }
+
+.treasure h3,.medal-card h4{margin:0;font-size:1rem}
+.treasure .medal-list,.treasure .badge-list{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,274px),1fr));gap:10px}
+.treasure details[open] .medal-list{margin-top:10px}
+.medal-card,.badge-list li{border-radius:12px;background:#fffefa;border:1px solid #e6d9bb;padding:12px;min-width:0;overflow-wrap:anywhere}
+.medal-card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:start;border-top:4px solid #d59b24}
+.medal-card.silver{border-top-color:#879eab}
+.medal-card.bronze{border-top-color:#b76838}
+.medal-icon{font-size:1.75rem;line-height:1.15}
+.medal-equation{display:block;color:var(--forest);font-size:1.2rem;margin:6px 0}
+.badge-list li{background:#f6faf3;color:var(--forest)}

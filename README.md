@@ -6,6 +6,8 @@ Die Online-Version ist privat. Nur das Konto, das die Seite veröffentlicht hat,
 
 Ein eigenständiges, kooperatives Rechenabenteuer für die **3.–5. Klasse**, nach dem Prinzip des Nebellabyrinths. Keine KI-Aufrufe, keine Benutzerkonten, keine Tracking- oder Serverabhängigkeit im Spiel.
 
+[Neueste Offline-Version herunterladen](https://github.com/PeterKopa/mathLabyrinth/releases/latest)
+
 ## Starten
 
 1. Repository herunterladen bzw. klonen.
@@ -39,19 +41,35 @@ Alternativ statisch hosten, z. B. lokal mit `python3 -m http.server 8000` im Rep
 
 Die Schatzkammer öffnet sich bei einem Sieg, nach Zeitablauf und beim bestätigten Abbruch mit Auswertung. Wer über den Spielnamen die Runde ausdrücklich löscht, verwirft den Spielstand.
 
-- **Medaillen** sind während des Spiels verborgen. Bei der ersten richtigen Abgabe pro Station wird einmal ausgelost. Bei einer Teamaufgabe müssen beide Antworten bei derselben Abgabe stimmen. Die Medaille gehört dann dem Team. Wiederholungen einer bereits gelösten Station bringen keine weiteren Chancen.
+Die Schatzkammer zeigt für jede Medaille die Rechnung mit Lösung, den Ort, die Schwierigkeit, den Versuch, die Rechenzeit und die Jokerhilfe. Während der Runde bleiben die Belohnungen verborgen.
+
+Pro Station zählt nur die erste vollständig richtige Abgabe. Bei einer Teamaufgabe müssen beide Antworten gleichzeitig stimmen. Dann erhält das Team eine gemeinsame Medaille für die schwierigere der beiden Aufgaben. Zurückgehen oder Neuladen bringt keine weitere Chance.
+
+| Schwierigkeit | Beispiel | 1. Versuch | 2. Versuch | Ab 3. Versuch | Jokerfund |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Sehr leicht | 8 × 10 | 10 % | 5 % | 2 % | 5 % |
+| Leicht | 7 × 9 | 25 % | 15 % | 5 % | 10 % |
+| Mittel | 23 × 6 | 50 % | 30 % | 15 % | 18 % |
+| Schwer | 266 × 3 | 100 % | 100 % | 100 % | 28 % |
+| Sehr schwer | 249 × 13 | 100 % | 100 % | 100 % | 40 % |
+
+Für die Schwierigkeit zählen Rechenart und Zahlen, bei Plus und Minus auch die Überträge. Klammeraufgaben mit Potenzen sind schwer, mit zusätzlicher Subtraktion sehr schwer. Die Zeit beeinflusst die Medaillenchance nicht.
+
+- 🥇 **Gold** gibt es für den ersten Versuch ohne Joker.
+- 🥈 **Silber** gibt es für den zweiten Versuch ohne Joker.
+- 🥉 **Bronze** gibt es ab dem dritten Versuch oder wenn ein Joker bei der Aufgabe oder am zugehörigen Abzweig geholfen hat.
+
+**Jokerfunde** füllen nur leere Plätze bis zum eingestellten Vorrat auf. Eine neue Station muss beim ersten Versuch ohne Joker gelöst werden. Ein Fund erscheint erst zwei bis vier neue Stationen später, damit ihr die Bewertung nicht direkt ablesen könnt. Es kann jeweils nur ein Fund unterwegs sein.
+
+### Abzeichen
+
 - **Fehlerdetektiv** gibt es für jede zunächst falsche Teil- oder Einzelaufgabe, die dieselbe Person ohne Joker und ohne Spielerwechsel selbst korrigiert.
-- **Jokerfunde** füllen nur leere Plätze bis zum eingestellten Vorrat auf. Bei null Jokern gibt es keine Funde. Dafür muss eine neue Station beim ersten Versuch ohne Joker gelöst werden. Ein Fund erscheint erst zwei bis vier neue Stationen später, damit ihr die Bewertung nicht direkt ablesen könnt. Es kann jeweils nur ein Fund unterwegs sein.
+- **Blitzrechner** gibt es für fünf kleine Malaufgaben beim ersten Versuch ohne Joker in zusammen unter 20 Sekunden. Es zählen die eigenen Einzelaufgaben. Andere Rechenarten dürfen dazwischenliegen.
+- **Rechenserie** gibt es für zehn eigene neue Aufgaben in Folge mit richtiger Antwort. Fehler unterbrechen die Serie.
+- **Potenzmeister** gibt es für drei Potenzaufgaben, die beim ersten Mal stimmen.
+- **Teamhelden** gibt es, wenn beide Teile einer Teamaufgabe beim ersten Versuch stimmen.
+- **Jokersparer** gibt es, wenn ihr mit verfügbaren Jokern mindestens eine Aufgabe bearbeitet und ohne Jokerhilfe bis zum Ausgang oder Zeitende spielt.
 
-| Schwierigkeit der Aufgabe | Medaille beim ersten Versuch | Jokerfund bei freiem Platz |
-| --- | ---: | ---: |
-| 1 | 15 % | 5 % |
-| 2 | 25 % | 10 % |
-| 3 | 40 % | 18 % |
-| 4 | 60 % | 28 % |
-| 5 | 80 % | 40 % |
-
-Für die Chancen zählen Aufgaben mit empfohlenem Rechenweg eine Stufe höher, höchstens bis Stufe 5. Die Medaillenchance halbiert sich bei jedem weiteren Versuch. Aus 60 % werden so 30 %, dann 15 %. Die Wahl der Strecke bis zur Mauer bleibt davon unabhängig.
 
 Die Auswertung zeigt für jede Rechenart und Person, wie viele erste Antworten stimmten und wie lange die erste Abgabe im Mittel dauerte. Bei Teamaufgaben zählt für beide Teile die gemeinsame Zeit. Pausen und ältere Antworten ohne Zeitangabe gehen nicht in die Zeitmessung ein. Die Joker zählen für die ganze Gruppe. Erneutes Öffnen ist kostenlos. Ihr seht außerdem Übernahmen, eigene Korrekturen und Aufgaben zum Üben. Der Bericht enthält die Funde und den tatsächlichen Verbrauch, auch wenn unterwegs Joker nachgefüllt wurden.
 
@@ -163,6 +181,14 @@ Mit 0 schaltet ihr eine Rechenart aus. Mindestens eine muss eingeschaltet bleibe
 Die Auswahl für die Grundschule orientiert sich am [bayerischen LehrplanPLUS für Mathematik 3/4](https://www.lehrplanplus.bayern.de/fachlehrplan/grundschule/3/mathematik). Die feinere Abstufung der Zahlenbereiche zwischen Klasse 3 und 4 ist eine Spieleinstellung. Für Plus und Minus könnt ihr jeweils zwei- oder dreistellige Zahlen wählen. Die Auswahl für kleine, große oder gemischte Mal- und Geteiltaufgaben erscheint erst ab Klasse 4. Alle Aufgaben haben nichtnegative Ergebnisse und Divisionen gehen in der Grundeinstellung ohne Rest auf.
 
 Wenn ihr die Klasse während der Runde wechselt, werden die verbleibenden Rechenarten für neue Aufgaben anteilig neu verteilt. Fällt die ganze Auswahl weg, gilt die Voreinstellung der neuen Klasse. Bereits bearbeitete Aufgaben bleiben im Wegbuch erhalten.
+
+## Versionierung und Veröffentlichung
+
+Jede Spielveröffentlichung erhält eine neue Versionsnummer. Dazu gehören die Version in `package.json` und `app.js`, ein neuer Cache-Name in `sw.js` sowie eine Datei `releases/vX.Y.Z.md` mit den Änderungen. Die Tests prüfen, dass diese Angaben zusammenpassen.
+
+[Tests](https://github.com/PeterKopa/mathLabyrinth/actions/workflows/test.yml) laufen bei Pull Requests nach `main` und bei Änderungen auf `main`. Sie prüfen mit [Arbitre](https://github.com/jdx/arbitre) die Workflows und mit Node.js die Syntax und Spielregeln. Der Job hat nur Leserechte und benötigt keine npm-Installation.
+
+Der [Release-Workflow](https://github.com/PeterKopa/mathLabyrinth/actions/workflows/release.yml) läuft bei Änderungen der `package.json` auf `main` oder nach manuellem Start auf `main`. Nach bestandenen Tests erstellt der Release-Job für neue Versionen den Tag, den GitHub-Release und eine Offline-ZIP. Bereits veröffentlichte Releases bleiben erhalten. Die private Spielseite wird separat aus demselben Stand veröffentlicht.
 
 ## Architektur und Tests
 

@@ -1,4 +1,5 @@
 (function(){'use strict';
+const VERSION='0.2.0';
 const E=window.MazeEngine, app=document.getElementById('app'),modal=document.getElementById('modal'),modalContent=document.getElementById('modalContent'),modalTitle=document.getElementById('modal-title'),header=document.getElementById('headerStatus');
 const STORAGE='mathLabyrinth.session.v1',CFG='mathLabyrinth.config.v1';
 const ICONS=['🐼','🧙','🐉','🦊','🛡️','🦌','⛄','🧭','🐧','🦉'];
@@ -73,7 +74,7 @@ function setGrade(g){config.grade=g;config.weights={...E.PRESETS[g]};config.addD
 function options(values,sel){return values.map(([v,t])=>`<option value="${esc(v)}"${String(v)===String(sel)?' selected':''}>${esc(t)}</option>`).join('');}
 function selectField(id,title,values){return `<div class="field"><label for="${id}">${title}</label><select id="${id}" data-config="${id}">${options(values,config[id])}</select></div>`;}
 function wizard(){
- header.textContent='Klasse 3–5';let inner='';
+ header.textContent='Version '+VERSION;let inner='';
  if(step===0){inner=`<div class="eyebrow">Schritt 1 von 3</div><h1>Wählt euer Niveau</h1><p class="muted">Wählt eine Klasse und ein Labyrinth für euer Abenteuer.</p><div class="choice-grid">${[3,4,5].map(g=>`<button class="choice ${config.grade===g?'selected':''}" data-action="grade" data-value="${g}" aria-pressed="${config.grade===g}"><strong>Klasse ${g}</strong><small>${g===3?'Einmaleins und Grundrechnen':g===4?'Größere Zahlen und Division':'Potenzen und komplexere Aufgaben'}</small></button>`).join('')}</div>${selectField('world','Labyrinth',Object.entries(E.WORLDS).map(([id,w])=>[id,w.title]))}<button class="primary wide" data-action="next">Aufgaben wählen</button><button class="outline" data-action="guide">So spielt ihr · mit Beispielen</button>`;}
  if(step===1)inner=mixPanel();
  if(step===2){inner=`<div class="eyebrow">Schritt 3 von 3</div><h1>Bereit fürs Abenteuer?</h1><div class="settings-grid">${selectField('duration','Spieldauer',Array.from({length:36},(_,i)=>[i+5,`${i+5} Minuten`]))}${selectField('deadEndLength','Aufgaben bis zur Mauer',wallOptions)}${selectField('jokers','Gemeinsame Joker',[[0,'Keine'],[1,'1 Joker'],[2,'2 Joker'],[3,'3 Joker']])}${selectField('players','Spielerzahl',[[1,'1 Spieler'],[2,'2 Spieler']])}</div><div id="distribution">${distribution()}</div><div id="avatarChoices">${avatarChoices()}</div><p class="muted">Für jeden falschen Abzweig wird eine Anzahl aus dem gewählten Bereich ausgelost. Die Spielzeit beginnt beim Betreten.</p><div class="config-actions"><button class="outline" data-action="prev">Zurück</button><button class="primary next" data-action="start">Labyrinth betreten</button></div>`;}
@@ -187,7 +188,15 @@ Probe: 52 · 3 + 2 = 158</pre></details>`}
   <p>Die Uhr läuft auch im Wegbuch und in Menüs weiter. Kurz vor Schluss öffnet eine richtige neue Aufgabe auf dem Hauptweg den Ausgang. Bei 0:00 dürft ihr die aktuelle Aufgabe in Ruhe fertig rechnen. Die Antwort zählt noch. Mit „Pause“ stoppt ihr die Uhr für bis zu fünf Minuten. Danach läuft sie von selbst weiter.</p>
   <h3>5 · Entdeckt eure Schätze</h3>
   <p>Leere Jokerplätze können sich unterwegs wieder füllen. Das klappt besonders oft, wenn ihr eine schwere Aufgabe gleich ohne Hilfe löst.</p>
-  <p>🏅 Für gelöste Aufgaben könnt ihr Medaillen sammeln. Je schwieriger die Aufgabe, desto größer die Chance. Mit jedem weiteren Versuch halbiert sie sich. Für einen selbst verbesserten Fehler ohne Joker gibt es ein Detektivabzeichen. Eure Schätze seht ihr am Ende, auch wenn die Zeit abläuft.</p>
+  <p>🏅 Für jede gelöste schwere oder sehr schwere Aufgabe ist eine Medaille sicher. Bei leichteren Aufgaben entscheidet auch das Glück. Für die Schwierigkeit zählt die Rechnung selbst. Im Team zählt der schwierigere Teil.</p>
+  <p>🥇 Gold gibt es im ersten Versuch, 🥈 Silber im zweiten. Mit Joker oder ab dem dritten Versuch gibt es 🥉 Bronze. Die Medaillen seht ihr am Ende, auch nach Ablauf der Uhr.</p>
+  <details><summary>Wie bekomme ich Abzeichen?</summary>
+  <ul><li>🔎 Fehlerdetektiv – Verbessere deinen eigenen Fehler ohne Joker.</li>
+  <li>⚡ Blitzrechner – Löse fünf kleine Malaufgaben einzeln beim ersten Mal ohne Joker in zusammen unter 20 Sekunden.</li>
+  <li>🔥 Rechenserie – Löse zehn neue Aufgaben hintereinander richtig.</li>
+  <li>🧠 Potenzmeister – Löse drei Potenzaufgaben auf Anhieb.</li>
+  <li>🤝 Teamhelden – Löst beide Teile beim ersten Versuch richtig.</li>
+  <li>💎 Jokersparer – Spielt mit Jokern bis zum Schluss, ohne einen zu nutzen.</li></ul></details>
   <button class="primary" data-action="close">Verstanden</button></div>`);
 }
 const ranges={
@@ -544,6 +553,7 @@ function learningSummary(st){
 }
 function reportText(){
  const st=E.stats(state),lines=['# mathLabyrinth – Spielbericht','',
+  '- Spielversion: '+VERSION,
   '- Ergebnis: '+(state.reason==='exit'?'Ausgang gefunden':state.reason==='time'?'Zeit abgelaufen':'Spiel beendet'),
   '- Datum: '+new Date(state.startedAt).toISOString(),
   '- Klasse: '+state.config.grade,
@@ -558,7 +568,7 @@ function reportText(){
   '- Teamaufgaben bearbeitet: '+st.team,
   '- Joker genutzt: '+st.jokers+' · gefunden: '+st.found+' · übrig: '+state.jokers];
  if(state.config.players===2&&state.config.playerShare!==undefined)lines.push('- Aufgabenverteilung: '+shareText(state.config.playerShare));
- lines.push('','## Schatzkammer','', '- Medaillen: '+st.medals.length,'- Abzeichen „Fehlerdetektiv“: '+st.badges.length,
+ lines.push('','## Schatzkammer','', '- Medaillen: '+st.medals.length,'- Abzeichen: '+st.badges.length,
   ...awardLines(st).map(line=>'- '+line));
  lines.push('','## Aufgabenmix (gewünscht / Erstantworten)');
  const shares=E.percentages(state.config.weights);
@@ -599,29 +609,64 @@ function reportText(){
  }
  if(written.length)lines.push('','## Rechenwege',...written);
  lines.push('','Für die Wertung zählt nur das Ergebnis. Hinweise zum Rechenweg helfen beim Üben. Unterstützung durch einen Mitspieler ist ohne zusätzliche Angabe nicht messbar.');return lines.join('\n');}
+const metals={gold:['🥇','Gold'],silver:['🥈','Silber'],bronze:['🥉','Bronze']};
+const titles={mul:'Malprofi',div:'Teilprofi',add:'Plusprofi',sub:'Minusprofi',pow:'Potenzprofi',
+ mix:'Meister der Klammern',team:'Gemeinsam gelöst'};
+const badgeNames={
+ detective:'🔎 Fehlerdetektiv',speed:'⚡ Blitzrechner',series:'🔥 Rechenserie',
+ powers:'🧠 Potenzmeister',team:'🤝 Teamhelden',saver:'💎 Jokersparer'
+};
+const recipient=n=>n==null?'Team':person(n);
+function medalInfo(m){
+ const [icon,metal]=metals[m.metal];
+ const title=m.metal==='bronze'?'Hartnäckiger Rechenheld':titles[m.type]??'Rechenheld';
+ const time=Number.isFinite(m.elapsedMs)?(m.elapsedMs>=60000?fmt(Math.round(m.elapsedMs/1000))+' min':seconds(m.elapsedMs)):'Zeit unbekannt';
+ const chance=E.medalChance(m.level,m.attempt);
+ const why=m.legacy?'Früherer Fund':chance===1?'Garantierte Medaille':'Fundchance '+Math.round(chance*100)+' %';
+ return {icon,metal,title,who:recipient(m.player)+' · '+m.title,
+  difficulty:E.DIFFICULTY[m.level]+' · '+why,
+  reason:m.attempt+'. Versuch '+(m.helped?'mit Joker':'ohne Joker')+' · '+time};
+}
 function awardLines(st){
  return [
-  ...st.medals.map(m=>'🏅 '+(m.player==null?'Team':person(m.player))+' · '+m.title+' · '+m.task+' · '+m.attempt+'. Versuch'),
-  ...st.badges.map(b=>'🔎 Fehlerdetektiv · '+person(b.player)+' · '+b.task)
+  ...st.medals.map(m=>{
+   const info=medalInfo(m);
+   return [info.icon+' '+info.metal+' – '+info.title,info.who,...m.equations,info.difficulty,info.reason].join(' · ');
+  }),
+  ...st.badges.map(b=>badgeNames[b.kind]+' · '+recipient(b.player)+' · '+b.reason)
  ];
 }
+function medalCard(m){
+ const info=medalInfo(m);
+ return `<li class="medal-card ${m.metal}">
+  <span class="medal-icon" aria-hidden="true">${info.icon}</span>
+  <div><h4>${info.metal} · ${info.title}</h4>
+   <p>${esc(info.who)}</p>
+   <strong class="medal-equation">${m.equations.map(formatQ).join('<br>')}</strong>
+   <p>${info.difficulty}</p><p>${info.reason}</p>
+  </div></li>`;
+}
 function treasure(st){
- const lines=awardLines(st);
+ const cards=st.medals.map(medalCard);
+ const first=cards.slice(0,4),rest=cards.slice(4);
  return `<section class="treasure">
   <h2>Eure Schätze</h2>
   <div class="loot">
-   <span>🏅 Medaillen <b>${st.medals.length}</b></span>
-   <span>🔎 Fehlerdetektiv <b>${st.badges.length}</b></span>
+   <span>🏅 Medaillen <b>${cards.length}</b></span>
+   <span>🎖️ Abzeichen <b>${st.badges.length}</b></span>
    <span>💎 Joker gefunden <b>${st.found}</b></span>
   </div>
-  ${lines.length?`<details><summary>Wer hat was gesammelt?</summary><ul>${lines.map(line=>'<li>'+formatQ(line)+'</li>').join('')}</ul></details>`:
-    '<p>Bei jeder gelösten Aufgabe könnt ihr eine Medaille finden. Für selbst korrigierte Fehler gibt es ein Abzeichen.</p>'}
-  <p>Teamaufgaben bearbeitet: ${st.team} · Joker übrig: ${state.jokers}</p>
+  ${cards.length?`<h3>Eure Medaillen</h3><ul class="medal-list">${first.join('')}</ul>`:
+    '<p>Diesmal war keine Medaille dabei. Für jede gelöste schwere oder sehr schwere Aufgabe gibt es garantiert eine.</p>'}
+  ${rest.length?`<details><summary>Alle weiteren Medaillen (${rest.length})</summary><ul class="medal-list">${rest.join('')}</ul></details>`:''}
+  ${st.badges.length?`<h3>Eure Abzeichen</h3><ul class="badge-list">${st.badges.map(b=>
+   `<li><strong>${badgeNames[b.kind]} · ${esc(recipient(b.player))}</strong><p>${formatQ(b.reason)}</p></li>`).join('')}</ul>`:''}
+  <p>${state.config.players===2?'Teamaufgaben bearbeitet: '+st.team+' · ':''}Joker übrig: ${state.jokers}</p>
  </section>`;
 }
 function end(){
  const st=E.stats(state),win=state.reason==='exit';
- header.textContent='Spielauswertung';
+ header.textContent='Auswertung · v'+VERSION;
  const first=new Map();
  for(const a of state.attempts){
   const key=E.attemptKey(a);

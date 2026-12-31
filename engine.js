@@ -200,25 +200,107 @@ function partnerTask(s,n){
  return low.q!==n.task.q?low:task(n.task.type,n.task.level,options,()=>.99999);
 }
 function attemptKey(a){return a.part===2?a.id+'-2':a.id;}
+// The maze level influences generation, never the reward for the same problem.
+const DIFFICULTY=['','Sehr leicht','Leicht','Mittel','Schwer','Sehr schwer'];
 function rewardLevel(t){
- return Math.min(5,Math.max(1,t.level||1)+(t.work?1:0));
+ const [a,b]=String(t.q??t.task??'').match(/\d+/g)?.map(Number)??[];
+ if(!Number.isFinite(b))return 1;
+ const high=Math.max(a,b),low=Math.min(a,b);
+ switch(t.type){
+ case 'mul':
+  if(low<=1||a===10||b===10)return high<=10?1:2;
+  if(high<=10)return [2,5].includes(low)||high===5?1:2;
+  if(high%10===0&&low<=10)return high<=100?2:3;
+  if(low>=11)return high>=100?5:4;
+  return high>=100?4:3;
+ case 'div':{
+  const quotient=Math.floor(a/b);
+  const base=b<=10&&quotient<=10?(b===10||b===2||b===5?1:2):
+   b>10&&a>=100?5:b>10||a>=100?4:3;
+  return Math.min(5,base+Number(a%b!==0));
+ }
+ case 'add':case 'sub':{
+  const sub=t.type==='sub';
+  const carry=k=>sub?a%k<b%k:a%k+b%k>=k;
+  if(low===0||sub&&a===b)return 1;
+  if(high<100)return high<=20||!carry(10)?1:2;
+  return 3+Number(carry(10)&&carry(100));
+ }
+ case 'pow':return a**b>=100?4:b>=3&&a**b>16?3:2;
+ case 'mix':return /[−-]/.test(t.q??t.task)?5:4;
+ default:return 1;
+ }
 }
+function stationLevel(parts){return Math.max(...parts.map(rewardLevel));}
 function refillChance(t){
  return [0,.05,.10,.18,.28,.40][rewardLevel(t)];
 }
-function medalChance(t,attempt){
- return [0,.15,.25,.40,.60,.80][rewardLevel(t)]/2**(attempt-1);
+const CHANCES=[[],[.10,.05,.02],[.25,.15,.05],[.50,.30,.15],[1,1,1],[1,1,1]];
+function medalChance(level,attempt){
+ return CHANCES[level][Math.min(3,attempt)-1];
 }
-function award(s,n,attempts){
- if(!attempts.every(a=>a.ok))return;
- const previous=s.attempts.filter(a=>a.id===n.id&&a.part!==2);
- if(previous.some(a=>a.stationOK??a.ok))return;
- const attempt=previous.length+1;
- const roll=rnd(s.seed+Math.imul(s.visited.indexOf(n.id)+1,168601))();
- if(roll>=medalChance(n.task,attempt))return;
- s.medals??=[];
- s.medals.push({id:n.id,title:n.title,task:attempts.map(a=>a.task).join(' · '),attempt,
-  player:n.partner?null:attempts[0].player,level:n.task.level});
+// Rebuild from the first successful submission at each location. A stable roll
+// prevents reloading or revisiting from granting another chance. Keep old wins.
+function medalsFor(s){
+ const medals=[],won=new Set(),counts=new Map();
+ const previous=new Set((s.medals??[]).map(m=>m.id));
+ const positions=new Map(s.visited.map((id,i)=>[id,i+1]));
+ for(const [i,a] of s.attempts.entries()){
+  if(a.part===2||won.has(a.id))continue;
+  const attempt=(counts.get(a.id)??0)+1;
+  counts.set(a.id,attempt);
+  const parts=a.part===1?[a,s.attempts[i+1]]:[a];
+  if(!parts.every(p=>p&&p.id===a.id&&isCorrect(p)))continue;
+  won.add(a.id);
+  const level=stationLevel(parts),chance=medalChance(level,attempt);
+  const roll=rnd(s.seed+Math.imul(positions.get(a.id),168601))();
+  if(!previous.has(a.id)&&roll>=chance)continue;
+  const helped=parts.some(p=>p.helped);
+  const metal=helped||attempt>=3?'bronze':attempt===2?'silver':'gold';
+  medals.push({id:a.id,title:a.title,player:a.part?null:a.player,attempt,level,helped,metal,
+   type:a.part?'team':a.type,elapsedMs:a.elapsedMs,
+   equations:parts.map(p=>p.task+' = '+p.value),legacy:roll>=chance});
+ }
+ return medals;
+}
+function badgesFor(s,corrections){
+ const badges=corrections.filter(t=>!t.changed&&!t.solved.helped).map(({first,solved})=>({
+  kind:'detective',player:first.player,reason:first.task+' von '+first.value+' auf '+solved.value+' verbessert, ohne Joker.'
+ }));
+ const seen=new Set(),earned=new Set();
+ const players=Array.from({length:s.config.players},()=>({streak:[],fast:[],powers:[]}));
+ function add(kind,player,reason){
+  const key=kind+'-'+player;
+  if(earned.has(key))return;
+  earned.add(key);badges.push({kind,player,reason});
+ }
+ for(const [i,a] of s.attempts.entries()){
+  const p=players[a.player],key=attemptKey(a),right=isCorrect(a);
+  if(!right)p.streak=[];
+  if(seen.has(key))continue;
+  seen.add(key);
+  if(!right){
+   if(a.kind==='mul-small')p.fast=[];
+   continue;
+  }
+  p.streak.push(i+1);
+  if(p.streak.length===10)add('series',a.player,'Zehn Aufgaben in Folge richtig · Nr. '+p.streak.join(', '));
+  if(a.type==='pow'){
+   p.powers.push(i+1);
+   if(p.powers.length===3)add('powers',a.player,'Drei Potenzen im ersten Versuch · Nr. '+p.powers.join(', '));
+  }
+  if(a.kind==='mul-small'&&!a.part){
+   if(!Number.isFinite(a.elapsedMs)||a.helped){p.fast=[];continue;}
+   p.fast.push({number:i+1,ms:a.elapsedMs});
+   if(p.fast.length>5)p.fast.shift();
+   const total=p.fast.reduce((sum,t)=>sum+t.ms,0);
+   if(p.fast.length===5&&total<20000)add('speed',a.player,'Fünf kleine Malaufgaben in '+(total/1000).toLocaleString('de-DE')+' s · Nr. '+p.fast.map(t=>t.number).join(', '));
+  }
+  if(a.part===1&&a.stationOK)add('team',null,'Beide Teile gleich richtig · '+a.title+' · Nr. '+(i+1)+' und '+(i+2));
+ }
+ if(['exit','time'].includes(s.reason)&&s.config.jokers>0&&!s.helps.length&&s.attempts.length)
+  add('saver',s.config.players===1?0:null,'Runde abgeschlossen und keinen Joker verbraucht.');
+ return badges;
 }
 function collect(s,n,attempts,first){
  s.foundNow=false;
@@ -235,7 +317,7 @@ function collect(s,n,attempts,first){
  }
  if(s.findAt!=null||s.jokers>=s.config.jokers||!attempts.every(a=>a.ok&&!a.helped))return;
  const roll=rnd(s.seed+Math.imul(count,83681));
- if(roll()<refillChance(n.task))s.findAt=count+int(roll,2,4);
+ if(roll()<Math.max(...attempts.map(refillChance)))s.findAt=count+int(roll,2,4);
 }
 function deadline(s){return s.startedAt+(s.pausedMs||0)+s.config.duration*60000;}
 function exitWindow(s){
@@ -374,7 +456,6 @@ function answer(s,value,player,work='',now=Date.now(),rest,partner){
  const first=!s.attempts.some(a=>a.id===n.id);
  const ok=attempts.every(a=>a.ok);
  for(const a of attempts)a.stationOK=ok;
- award(s,n,attempts);
  // The last submission is graded normally, without opening another location.
  if(s.finalTaskId){
   s.attempts.push(...attempts);
@@ -557,9 +638,9 @@ function stats(s){
   first:firsts.length,firstRight:firsts.filter(isCorrect).length,corrected:corrections.length,
   ...learning(),per,byType:breakdown(firsts,true),repeat,
   walls:s.walls.length,uniqueWalls:new Set(s.walls).size,returns:s.returns,returnSteps:s.returnSteps,
-  medals:s.medals??[],jokers:s.helps.length,found:s.found||0,team:firsts.filter(a=>a.part===1).length,
-  badges:corrections.filter(t=>!t.changed&&!t.solved.helped).map(t=>({player:t.solved.player,task:t.first.task})),
+  medals:medalsFor(s),jokers:s.helps.length,found:s.found||0,team:firsts.filter(a=>a.part===1).length,
+  badges:badgesFor(s,corrections),
   seconds:Math.floor(activeMs(s,s.endedAt??Date.now())/1000)};
 }
-const api={pause,pauseLeft,resume,medalChance,refillChance,attemptKey,WORLDS,applyGrade,typesFor,gradeWeights,compatibleWeights,percentages,TYPES,LABEL,PRESETS,DEFAULT,DEAD_ENDS,deadEndRange,validate,rnd,task,build,create,node,remaining,finish,checkTime,answer,back,jump,journal,returnOptions,knownWall,exploredEnds,refreshWorkChecks,helpStatus,help,stats,isCorrect,exitWindow,changeRange,canReplace,openMistake,detour}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MazeEngine=api;
+const api={DIFFICULTY,rewardLevel,pause,pauseLeft,resume,medalChance,refillChance,attemptKey,WORLDS,applyGrade,typesFor,gradeWeights,compatibleWeights,percentages,TYPES,LABEL,PRESETS,DEFAULT,DEAD_ENDS,deadEndRange,validate,rnd,task,build,create,node,remaining,finish,checkTime,answer,back,jump,journal,returnOptions,knownWall,exploredEnds,refreshWorkChecks,helpStatus,help,stats,isCorrect,exitWindow,changeRange,canReplace,openMistake,detour}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MazeEngine=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

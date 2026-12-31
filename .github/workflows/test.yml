@@ -1,0 +1,34 @@
+name: mathLabyrinth Tests
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_call:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Workflows mit Arbitre validieren
+        uses: jdx/arbitre@7a7f6425ae6be844ae1f26b08d837b41a190ba15 # v3.3.0
+        with:
+          online: 'false'
+      - name: Syntax prüfen
+        run: |
+          for file in *.js tests/*.js; do node --check "$file"; done
+      - name: Spielregeln und Oberfläche prüfen
+        run: node --test tests/engine.test.js

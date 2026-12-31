@@ -243,3 +243,22 @@
  .result-block>.stack{padding:10px}
  .results .learning-grid{grid-template-columns:1fr}
 }
+
+.scene.extra::before{background-image:url("assets/places.webp")}
+#backpack:empty{display:none}
+.gear-line,.discovery,.puzzle{font-size:14px;line-height:1.35}
+.gear-line{color:var(--green);font-weight:650}
+.puzzle,.discovery{border-radius:12px;background:#fff3d4;color:#543a10;padding:8px 12px}
+.puzzle{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 12px}
+.puzzle small{font-size:13px}
+.puzzle .choices{grid-area:1 / 2 / 3 / 3;display:flex;gap:6px}
+.puzzle button.outline{font-size:14px;padding:8px 10px;min-height:44px;border-color:#e4c57f}
+.longer{padding:10px 12px;background:#edf5ee;border-radius:12px}
+.longer summary{color:var(--forest);font-weight:700;cursor:pointer}
+.longer p,.longer li{font-size:14px;line-height:1.5;margin-top:8px}
+.longer ul{padding-left:18px}
+@media(max-width:640px){
+ .puzzle{grid-template-columns:minmax(0,1fr);gap:5px}
+ .puzzle .choices{grid-area:auto;flex-wrap:wrap}
+ .puzzle .choices button{flex:1}
+}

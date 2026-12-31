@@ -1,5 +1,5 @@
 (function(){'use strict';
-const VERSION='0.4.0';
+const VERSION='0.5.0';
 const E=window.MazeEngine, app=document.getElementById('app'),modal=document.getElementById('modal'),modalContent=document.getElementById('modalContent'),modalTitle=document.getElementById('modal-title'),header=document.getElementById('headerStatus');
 const STORAGE='mathLabyrinth.session.v1',CFG='mathLabyrinth.config.v1';
 const ICONS=['🐼','🧙','🐉','🦊','🛡️','🦌','⛄','🧭','🐧','🦉'];
@@ -38,7 +38,7 @@ const persist=()=>save(STORAGE,state);
 function scene(n,c,cls=''){
  const index=['jungle','pyramid','forest'].indexOf(c.world);
  const tile=n.treasure?7:n.wall&&index>=0?6:index>=0?index*2+n.art%2:-1;
- const art=tile<0?'s'+n.art:'atlas atlas-'+tile;
+ const art=Number.isInteger(n.bonusTile)?'atlas extra atlas-'+n.bonusTile:tile<0?'s'+n.art:'atlas atlas-'+tile;
  return `<div class="scene ${art} ${cls}" role="img" aria-label="${esc(n.title)}"><div class="scene-title">${esc(n.title)}</div><div class="scene-heroes" aria-label="Spielfiguren">${c.avatars.slice(0,c.players).map(a=>`<span>${esc(a)}</span>`).join('')}</div></div>`;
 }
 let clearMap;
@@ -192,6 +192,8 @@ Probe: 52 · 3 + 2 = 158</pre></details>`}
   <h3>3 · Findet den Weg zurück</h3>
   <p>Wie viele Aufgaben nach einem falschen Abzweig bis zur Mauer kommen, hängt von eurer gewählten Stufe ab. Erst an der Mauer erinnert euch das Spiel ans Nachprüfen. Tippt im Wegbuch auf einen Ort auf der Karte, um die Rechnung zu sehen. Auch mehrere Schritte zurück sind kostenlos.</p>
   <p>💎 Ein gemeinsamer Joker zeigt euch beim Rechnen die Schritte. An einer Mauer zeigt er, wo ihr falsch abgebogen seid. Ihr könnt jede Hilfe kopieren und kostenlos wieder öffnen. Übernehmt die Schritte ins Rechenblatt oder hängt sie an eure Notizen an. Füllt die Fragezeichen selbst aus.</p>
+  <h3>🎒 Euer Rucksack</h3>
+  <p>Ihr sammelt unterwegs Dinge ein. Am vierten neuen Ort und danach alle sechs neuen Orte wartet ein kleines Rätsel. Tippt auf den passenden Gegenstand oder rechnet einfach weiter. Ihr dürft es mehrmals versuchen. Für jedes gelöste Rätsel bekommt ihr einen Stern und füllt einen leeren Jokerplatz auf, falls einer frei ist.</p>
   <h3>4 · Öffnet den Ausgang</h3>
   <p>Die Uhr läuft auch im Wegbuch und in Menüs weiter. Kurz vor Schluss öffnet eine richtige neue Aufgabe auf dem Hauptweg den Ausgang. Bei 0:00 dürft ihr die aktuelle Aufgabe in Ruhe fertig rechnen. Die Antwort zählt noch. Mit „Pause“ stoppt ihr die Uhr für bis zu fünf Minuten. Danach läuft sie von selbst weiter.</p>
   <h3>5 · Entdeckt eure Schätze</h3>
@@ -202,7 +204,7 @@ Probe: 52 · 3 + 2 = 158</pre></details>`}
   <ul><li>🔎 Fehlerdetektiv – Verbessere deinen eigenen Fehler ohne Joker.</li>
   <li>🕵️ Spürnase – Verbessere drei eigene Fehler ohne Joker.</li>
   <li>🌱 Trainingsstar – Löse im Training drei ähnliche Fehler- oder Jokeraufgaben gleich allein richtig.</li>
-  <li>⚡ Blitzrechner – Löse fünf kleine Malaufgaben einzeln beim ersten Mal ohne Joker in zusammen unter 20 Sekunden.</li>
+  <li>⚡ Blitzrechner – Löse fünf kleine Malaufgaben einzeln beim ersten Mal ohne Joker in zusammen unter 20 Sekunden. Eure schnellste Fünfergruppe zählt.</li>
   <li>🔥 Deine längste Serie zählt. Ab 10 richtigen Aufgaben in Folge bist du 🥉 Rechentalent, ab 20 🥈 Rechenprofi, ab 30 🥇 Rechenmeister und ab 50 💎 Mathelegende. Eine Korrektur zählt mit. Jede Aufgabe zählt nur einmal.</li>
   <li>🧠 Potenzmeister – Löse drei Potenzaufgaben auf Anhieb.</li>
   <li>🤝 Teamhelden – Löst beide Teile beim ersten Versuch richtig.</li>
@@ -311,11 +313,38 @@ function returnButtons(expanded){
   `<button class="outline" data-action="back" data-value="${steps}" aria-label="${stepLabel(steps)} zu ${esc(title)}, ${esc(task)}">← ${stepLabel(steps)} <strong>${formatQ(task)}</strong></button>`
  ).join('')}</div>`;
 }
+function backpack(){
+ const n=E.node(state),task=E.challenge(state);
+ if(task){
+  const [title,question]=task;
+  return `<div class="puzzle"><div><strong>🎒 ${esc(title)}</strong> · ${esc(question)}</div>
+   <div class="choices">${state.bag.map(key=>`<button class="outline" data-action="gear" data-value="${esc(key)}">${esc(E.gear[key].name)}</button>`).join('')}</div>
+   <small id="puzzleNote">Freiwillig · Ihr könnt auch direkt rechnen.</small></div>`;
+ }
+ if(n.challenge?.done)return `<div class="discovery">⭐ Rätsel gelöst! ${n.challenge.refill?'Ein Jokerplatz wurde aufgefüllt.':''}</div>`;
+ if(!state.bag?.length)return '';
+ const found=n.pickup&&state.lastDirection&&state.bag.includes(n.pickup)&&!state.attempts.some(a=>a.id===n.id);
+ return `<div class="gear-line">🎒 ${found?'Eingesammelt':'Rucksack'} · ${state.bag.map(k=>esc(E.gear[k].name)).join(' · ')}</div>`;
+}
+function chooseGear(key){
+ if(mode!=='play')return;
+ const accepted=E.useGear(state,key);
+ if(accepted===false)return error('Probiert den anderen Gegenstand.','puzzleNote');
+ if(!accepted)return;
+ persist();
+ // Update only the riddle and Joker controls, leaving both players’ work untouched.
+ document.getElementById('backpack').innerHTML=backpack();
+ const jewelsView=document.getElementById('jewelStatus');
+ jewelsView.textContent=jewels();
+ jewelsView.setAttribute('aria-label',state.jokers+' Joker');
+ document.querySelector('[data-action=help]').disabled=!E.helpStatus(state).available;
+ focusResult();
+}
 function game(){
  const n=E.node(state),known=E.knownWall(state),closed=!n.wall&&E.exploredEnds(state).has(n.id);
  const revisiting=!state.lastDirection&&state.attempts.some(a=>a.id===n.id);
  const direction=state.lastDirection==='geradeaus'?'Der Weg führt geradeaus. ':state.lastDirection?`Der Weg führt nach ${state.lastDirection}. `:'';
- let narration=state.path.length===1&&!E.WORLDS[state.config.world]?.places?'Überall liegt Morgennebel. Eine Rechnung weist euch den Weg.':direction+(E.WORLDS[state.config.world]?.story?.[n.art]??DESC[n.art]);
+ let narration=state.path.length===1&&!E.WORLDS[state.config.world]?.places?'Überall liegt Morgennebel. Eine Rechnung weist euch den Weg.':direction+(n.caption??E.WORLDS[state.config.world]?.story?.[n.art]??DESC[n.art]);
  if(revisiting)narration='Ihr könnt die Aufgabe neu rechnen oder weiter zurückgehen.';
  if(n.wall)narration=direction+(known?'Diese Mauer kennt ihr schon.':'Vor euch steht eine Mauer. Wohin möchtet ihr zurückgehen?');
  if(closed)narration='Ihr habt beide Wege von hier bis zu einer Mauer erkundet. Geht weiter zurück.';
@@ -329,6 +358,7 @@ function game(){
     ${n.wall?'<h2>Sackgasse</h2>':''}
     <p class="narration" id="narration" role="status">${esc(narration)}</p>
     ${n.wall?'<button class="review" data-action="checkRoute">Prüft gemeinsam eure früheren Rechnungen. <strong>Wegbuch öffnen ↗</strong></button>':''}
+    <div id="backpack" aria-live="polite">${backpack()}</div>
     ${n.wall?'':closed?review:currentTask()}
     ${returnButtons(n.wall||closed)}
     <div class="toolbar nav-tools ${n.wall?'wall-buttons':''}">
@@ -537,7 +567,7 @@ function confirmHome(){
 function seconds(ms){
  return Number.isFinite(ms)?(ms/1000).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})+' s':'–';
 }
-const timeNote='Der Median ist die mittlere Zeit, wenn man alle Zeiten der Größe nach sortiert. Die Antwortzeit enthält auch geöffnete Fenster. Je Aufgabe zählt hier der erste Versuch. Bei Teamaufgaben zählt für beide die Zeit bis zur gemeinsamen Abgabe. Pausen zählen nicht mit. Die Zeit läuft vom Anzeigen bis zur Abgabe, auch beim Lesen und Nachdenken. Ältere Versuche ohne Zeitmessung bleiben beim Durchschnitt außen vor.';
+const timeNote='Der Median ist die mittlere Zeit, wenn man alle Zeiten der Größe nach sortiert. Die Antwortzeit enthält auch die Zeit für Rätsel und geöffnete Fenster. Je Aufgabe zählt hier der erste Versuch. Bei Teamaufgaben zählt für beide die Zeit bis zur gemeinsamen Abgabe. Pausen zählen nicht mit. Die Zeit läuft vom Anzeigen bis zur Abgabe, auch beim Lesen und Nachdenken. Ältere Versuche ohne Zeitmessung bleiben beim Durchschnitt außen vor.';
 const learningNote='„Direkt gelöst“ zählt eigene Aufgaben, die beim ersten Versuch ohne Joker stimmen. „Selbst korrigiert“ bedeutet, dass dieselbe Person ohne Joker nachgebessert hat. Übernahmen zählen pro Abgabe und können sich mit den anderen Angaben überschneiden.';
 function learningRows(st){
  return [['Direkt gelöst',st.independent],['Mit Joker gelöst',st.withHelp],['Selbst korrigiert',st.selfCorrected],['Übernahmen',st.takeovers]];
@@ -565,6 +595,16 @@ function learningSummary(st){
   '<details><summary>Wie wird gezählt?</summary><p>'+timeNote+'</p><p>'+learningNote+'</p><p>Die Joker gehören dem Team. An der Mauer zählt der Joker zur Aufgabe am falschen Abzweig.</p></details>'+
   players+repeat+'</section>';
 }
+const longerNote='Diese Einzelaufgaben waren gleich richtig. Sie dauerten mindestens 10 Sekunden und mindestens 1,5-mal so lange wie deine mittlere Zeit bei dieser Rechenart. Wir vergleichen ab drei richtigen Erstversuchen ohne Joker. Auch Lesen, Rätsel und offene Fenster zählen mit.';
+function longerText(row){
+ return 'Nr. '+row.number+' · '+person(row.player)+' · '+row.task+' · '+seconds(row.ms)+' (Median '+labels[row.type]+' '+seconds(row.typical)+')';
+}
+function timeHighlights(st){
+ const speeds=st.per.filter(p=>p.fastest);
+ return `${speeds.map(p=>`<p>⚡ ${esc(person(p.player))} · ${E.speedText(p.fastest)}</p>`).join('')}
+  ${st.longer.length?`<details class="longer"><summary>⏱️ Hier hast du länger nachgedacht (${st.longer.length})</summary>
+  <p>${longerNote}</p><ul>${st.longer.map(row=>`<li>${formatQ(longerText(row))}</li>`).join('')}</ul></details>`:''}`;
+}
 function reportText(){
  const st=E.stats(state),lines=['# mathLabyrinth – Spielbericht','',
   '- Spielversion: '+VERSION,
@@ -586,6 +626,7 @@ function reportText(){
  if(state.practice)lines.push('','## Trainingsrunde',practiceInfo(state.practice));
  lines.push('','## Schatzkammer','', '- Medaillen: '+st.medals.length,'- Abzeichen: '+st.badges.length,
   ...awardLines(st).map(line=>'- '+line));
+ if(st.adventures.length)lines.push('','## Gelöste Rätsel · '+st.adventures.length+(st.adventures.length===1?' Stern':' Sterne'),...st.adventures.map(x=>'- ⭐ '+x));
  lines.push('',state.practice?'## Aufgabenmix im Training (Erstantworten)':'## Aufgabenmix (gewünscht / Erstantworten)');
  const shares=E.percentages(state.config.weights);
  for(const k of E.TYPES){
@@ -607,8 +648,10 @@ function reportText(){
   lines.push('','### '+person(p.player),'','- Alle Antworten: '+p.right+'/'+p.total+' richtig',
    '- Erstantworten: '+p.firstRight+'/'+p.first+' richtig',
    '- Längste Serie: '+p.bestStreak);
+  if(p.fastest)lines.push('- '+E.speedText(p.fastest));
   if(st.per.length>1)breakdown(p,false);
  }
+ if(st.longer.length)lines.push('','## Hier hast du länger nachgedacht',longerNote,...st.longer.map(row=>'- '+longerText(row)));
  if(st.repeat.length){
   lines.push('','## Noch einmal üben');
   for(const r of st.repeat)lines.push('- '+r.task+' · '+person(r.player)+' · '+r.reason);
@@ -676,6 +719,8 @@ function treasure(st){
    <span>🎖️ Abzeichen <b>${st.badges.length}</b></span>
    <span>💎 Joker gefunden <b>${st.found}</b></span>
   </div>
+  ${st.adventures.length?`<details><summary>⭐ Gelöste Rätsel (${st.adventures.length})</summary>
+   <ul>${st.adventures.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:''}
   ${cards.length?`<h3>Eure Medaillen</h3><ul class="medal-list">${first.join('')}</ul>`:
     '<p>Diesmal war keine Medaille dabei. Für jede gelöste schwere oder sehr schwere Aufgabe gibt es garantiert eine.</p>'}
   ${rest.length?`<details><summary>Alle weiteren Medaillen (${rest.length})</summary><ul class="medal-list">${rest.join('')}</ul></details>`:''}
@@ -737,7 +782,7 @@ function end(){
   <details class="result-block"><summary>📊 Spielstatistik <small>${rate} im ersten Versuch</small></summary>
    <div class="stack">
     <p>${st.right}/${st.attempts} Antworten richtig · ${st.walls} Sackgassen · Joker verbraucht: ${st.jokers}</p>
-    ${timePanel(st)}${learningSummary(st)}
+    ${timePanel(st)}${timeHighlights(st)}${learningSummary(st)}
     <h3>Spieler</h3>
     <div class="table-wrap"><table class="report-table"><thead><tr><th>Spieler</th><th>Erstantworten</th><th>Alle Antworten</th></tr></thead>
     <tbody>${st.per.map(p=>`<tr><td>${esc(person(p.player))}<br><small>Längste Serie: ${p.bestStreak}</small></td><td>${p.firstRight}/${p.first}</td><td>${p.right}/${p.total}</td></tr>`).join('')}</tbody></table></div>
@@ -871,6 +916,7 @@ document.addEventListener('change',e=>{
  }
  let k=e.target.dataset.config;if(!k)return;config[k]=['addDigits','subDigits','jokers','players','duration','teamEvery'].includes(k)?Number(e.target.value):e.target.value;if(k==='world')return wizard();if(k==='players'){document.getElementById('avatarChoices').innerHTML=avatarChoices();document.getElementById('distribution').innerHTML=distribution();}});
 document.addEventListener('click',e=>{let b=e.target.closest('button[data-action]');if(!b||b.disabled)return;if(mode==='play'&&!E.remaining(state)){tick();if(mode!=='play'||b.disabled)return;}let a=b.dataset.action,v=b.dataset.value;switch(a){case 'grade':setGrade(Number(v));break;case 'next':if(step===1&&!E.percentages(config.weights))return;step++;render();break;case 'prev':step--;render();break;case 'avatar':config.avatars[Number(b.dataset.player)]=v;document.getElementById('avatarChoices').innerHTML=avatarChoices();break;case 'start':start();break;case 'back':E.back(state,Number(v));persist();takeover=false;closeDialog();render();break;case 'jump':try{E.jump(state,b.dataset.id);persist();takeover=false;closeDialog();render();}catch(err){showDialog('Hinweis',`<p>${esc(err.message)}</p>`);}break;case 'checkRoute':case 'history':history();break;case 'guide':guide();break;
+ case 'gear':chooseGear(v);break;
  case 'range':rangeMenu();break;
  case 'applyRange':applyRange();break;
  case 'pause':pauseGame();break;

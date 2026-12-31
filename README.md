@@ -39,11 +39,18 @@ Alternativ statisch hosten, z. B. lokal mit `python3 -m http.server 8000` im Rep
 - **Abbrechen** führt nach Bestätigung zur Auswertung. Der Spielname oben links führt zur Startseite. Während des Spiels müsst ihr das Verlassen ohne Auswertung bestätigen.
 - Über den kopierbaren Spielbericht könnt ihr Antworten, Rechenwege, Fehler, Korrekturen und die Teamstatistik nachlesen. Die App speichert die Runde nach Möglichkeit im Browser. Löschen der Browserdaten entfernt den Spielstand.
 
+### Rucksack und Zwischenstationen
+
+In jeder der vier Welten gibt es 24 Orte. Ihr seht jeden Ort einmal, bevor sich die Namen wiederholen. Auf dem Rückweg bleibt die Station dieselbe.
+
+Ihr sammelt automatisch bis zu zwei Gegenstände. Am vierten neuen Aufgabenort und danach alle sechs neuen Orte könnt ihr aus Seil, Schlüssel, Laterne oder Kompass das passende Werkzeug wählen. Probiert es erneut oder rechnet direkt weiter. Auch auf einem Nebenweg gibt es Rätsel. Jede gelöste Zwischenstation bringt einmalig einen Stern und füllt höchstens einen freien Jokerplatz auf. Bei null eingestellten Jokern bleibt es beim Stern. In der Schatzkammer und im Bericht seht ihr alle gelösten Rätsel. Sie zählen getrennt von den Rechenaufgaben. Die Zeit dafür gehört zur Antwortzeit der aktuellen Aufgabe.
+
 ### Auswertung und Trainingsrunde
 
 Vier aufklappbare Bereiche zeigen eure **Schatzkammer**, die **Spielstatistik**, die **Fehleranalyse** und das **Rechentagebuch**. Ihr könnt sofort noch einmal spielen, mit neuen Einstellungen starten oder Fehler trainieren. Wenn ihr den Bericht behalten möchtet, kopiert oder speichert ihn vor dem Start der neuen Runde.
 
-- Die Fehleranalyse nennt erst nach dem Spiel mögliche Erklärungen für falsche Antworten. Sie erkennt unter anderem verwechselte Zeichen, Zahlendreher, fehlende Überträge, Abweichungen um eins und Fehler bei Potenzen oder Klammern. Mehrere Rechenwege können zum selben Ergebnis führen. Die Hinweise sind Vermutungen und beeinflussen keine Belohnung.
+- Die Fehleranalyse nennt erst nach dem Spiel mögliche Erklärungen für falsche Antworten. Sie erkennt unter anderem verwechselte Zeichen, Zahlendreher, fehlende Überträge, Abweichungen von eins bis fünf und Fehler bei Potenzen oder Klammern. Mehrere Rechenwege können zum selben Ergebnis führen. Die Hinweise sind Vermutungen und beeinflussen keine Belohnung.
+- Unter **Spielstatistik → Hier hast du länger nachgedacht** stehen richtige Einzelaufgaben ab zehn Sekunden und dem 1,5-Fachen des persönlichen Medians. Pro Person und Rechenart zählen mindestens drei richtige Erstversuche ohne Joker. Die Zeiten schließen Lesen, Rätsel und Menüs ein.
 - „Fehler trainieren“ verwendet neue Aufgaben derselben Rechenart mit möglichst ähnlicher Schwierigkeit. Die Klassenstufe, die Zahlenbereiche, die Dauer und die Teamregeln bleiben erhalten. Auch korrigierte Fehler und Aufgaben mit Joker zählen. Ohne passende Aufgabe bleibt die Schaltfläche inaktiv.
 - Von 20 neuen Stationen üben 12 solche Aufgaben (60 %), 5 orientieren sich an längeren Rechnungen (25 %) und 3 an bereits gelösten Aufgaben (15 %). Eine Teamstation zählt einmal. Fehlt eine Gruppe, teilen sich die übrigen ihren Anteil im gleichen Verhältnis. Für längere Rechnungen zählen richtige Einzelaufgaben ohne Hilfe ab dem 1,5-Fachen des Zeitmedians derselben Rechenart. Im Training gilt dieser Mix anstelle der normalen Gewichtung.
 - „Noch einmal spielen“ startet mit leeren Zählern und denselben Einstellungen. Im Training bleibt dabei auch die Aufteilung erhalten. Alle Berechnungen laufen lokal im Browser.
@@ -70,14 +77,14 @@ Eine Division ohne Rest ist so schwer wie ihre passende Malaufgabe. Mit Rest ste
 - 🥈 **Silber** gibt es für den zweiten Versuch ohne Joker.
 - 🥉 **Bronze** gibt es ab dem dritten Versuch oder wenn ein Joker bei der Aufgabe oder am zugehörigen Abzweig geholfen hat.
 
-**Jokerfunde** füllen nur leere Plätze bis zum eingestellten Vorrat auf. Eine neue Station muss beim ersten Versuch ohne Joker gelöst werden. Ein Fund erscheint erst zwei bis vier neue Stationen später, damit ihr die Bewertung nicht direkt ablesen könnt. Es kann jeweils nur ein Fund unterwegs sein.
+**Zufällige Jokerfunde** füllen nur leere Plätze bis zum eingestellten Vorrat auf. Eine neue Station muss beim ersten Versuch ohne Joker gelöst werden. Ein Fund erscheint erst zwei bis vier neue Stationen später, damit ihr die Bewertung nicht direkt ablesen könnt. Es kann jeweils nur ein Fund unterwegs sein.
 
 ### Abzeichen
 
 - **Fehlerdetektiv** gibt es für jede zunächst falsche Teil- oder Einzelaufgabe, die dieselbe Person ohne Joker und ohne Spielerwechsel selbst korrigiert.
 - **Spürnase** gibt es für drei selbstständige Korrekturen in einer Runde.
 - **Trainingsstar** gibt es für drei eigene Aufgaben aus der Fehler- und Jokergruppe, die im Training beim ersten Versuch ohne Hilfe gelingen.
-- **Blitzrechner** gibt es für fünf kleine Malaufgaben beim ersten Versuch ohne Joker in zusammen unter 20 Sekunden. Es zählen die eigenen Einzelaufgaben. Andere Rechenarten dürfen dazwischenliegen.
+- **Blitzrechner** gibt es für fünf kleine Malaufgaben beim ersten Versuch ohne Joker in zusammen unter 20 Sekunden. Es zählen die eigenen Einzelaufgaben. Andere Rechenarten dürfen dazwischenliegen. Von allen passenden Fünfergruppen zählt die schnellste pro Person. Die Statistik zeigt ihre Zeit und Aufgabennummern auch ohne Abzeichen.
 - **Rechenserie** – Jede Person erhält das höchste erreichte Abzeichen. Ab 10 richtigen Aufgaben in Folge gibt es 🥉 Rechentalent, ab 20 🥈 Rechenprofi, ab 30 🥇 Rechenmeister und ab 50 💎 Mathelegende. Jeder Fehler beendet die eigene Serie. Eine richtige Korrektur zählt mit. Schon gelöste Aufgaben zählen beim Wiederholen kein zweites Mal. Die Auswertung zeigt auch kürzere Serien an.
 - **Potenzmeister** gibt es für drei Potenzaufgaben, die beim ersten Mal stimmen.
 - **Teamhelden** gibt es, wenn beide Teile einer Teamaufgabe beim ersten Versuch stimmen.
@@ -214,6 +221,7 @@ Der [Release-Workflow](https://github.com/PeterKopa/mathLabyrinth/actions/workfl
 - `math.js` prüft Rechnungen und erzeugt die Schritte für den Rechenjoker.
 - `app.js`, `index.html`, `style.css`: kompakte Browser-Oberfläche, Assistent, Wegbuch und Bericht.
 - `assets/scenes.jpg`: sechs lokal gespeicherte Abenteuerillustrationen.
+- `assets/places.webp` enthält acht zusätzliche Landschaften für die vier Welten.
 - `assets/worlds.webp` enthält die drei weiteren Welten, das verschlossene Tor und die Schatzkammer.
 - `sw.js`: optionaler Offline-Cache beim statischen Hosting.
 - `tests/engine.test.js`: Regressionstests für die Spielmechanik (Node.js 18+).

@@ -1462,3 +1462,113 @@ test('three independent corrections give one extra badge, never for a joker corr
   assert.equal(E.stats(s).badges.filter(b=>b.kind==='sleuth').length,joker?0:1);
  }
 });
+
+test('fastest overlapping window replaces the first badge, keeping report numbers',()=>{
+ const s=E.create(cfg({players:1}),37,0);
+ const times=new Map([[1,6900],[4,1800],[7,1700],[9,1900],[12,2200],[14,1700]]);
+ let now=0;
+ for(let i=1;i<=14;i++){
+  Object.assign(E.node(s).task,times.has(i)?{kind:'mul-small',type:'mul',q:'3 × 7',answer:21}:{kind:'add',type:'add',q:'21 + 4',answer:25});
+  solve(s,true,now+=times.get(i)??2000);
+ }
+ const st=E.stats(s),speed=st.badges.filter(b=>b.kind==='speed');
+ assert.deepEqual(st.per[0].fastest,{ms:9300,numbers:[4,7,9,12,14]});
+ assert.equal(speed.length,1);
+ assert.match(speed[0].reason,/9,3 s · Nr. 4, 7, 9, 12, 14/);
+ s.attempts[6].helped=true;
+ assert.equal(E.stats(s).per[0].fastest,undefined);
+});
+
+test('near misses give direction only after more specific explanations',()=>{
+ const task={type:'add',task:'37 + 36',expected:73};
+ assert.deepEqual(E.possibleCause({...task,value:75}),{label:'Um 2 zu hoch',tip:'Prüfe noch einmal die Einerstelle.'});
+ assert.equal(E.possibleCause({...task,value:69}).label,'Um 4 zu niedrig');
+ assert.equal(E.possibleCause({...task,value:63}).label,'Übertrag vergessen');
+ assert.equal(E.possibleCause({type:'add',task:'28 + 2',expected:30,value:26}).label,'Rechenzeichen verwechselt');
+});
+
+test('long correct answers compare per player and operation and only appear in the results',()=>{
+ const s=E.create(cfg({players:1}),11,0);
+ let now=0;
+ for(const ms of [4100,5200,19600,12700,7400,9900,30000,31000,32000]){
+  Object.assign(E.node(s).task,{type:'add',kind:'add',q:'23 + 96',answer:119});
+  solve(s,true,now+=ms);
+ }
+ s.attempts[6].helped=true;s.attempts[7].part=1;s.attempts[8].type='sub';
+ s.config.players=2;s.attempts[5].player=1;
+ const st=E.stats(s);
+ assert.deepEqual(st.longer.map(x=>[x.number,x.typical]),[[3,7400],[4,7400]]);
+ E.finish(s,'manual',now);
+ const ui=playUI(s);
+ assert.match(ui.elements.app.innerHTML,/Hier hast du länger nachgedacht/);
+ ui.click('copy');
+ assert.match(ui.report(),/19,6 s \(Median Addition 7,4 s\)/);
+ assert.equal(st.right,9);
+});
+test('each world uses 24 places before repeating and keeps scenes on the return trip',()=>{
+ for(const world of Object.keys(E.WORLDS)){
+  const s=E.create(cfg({world}),55,0);
+  const names=new Set(),tiles=new Set();
+  for(let i=0;i<24;i++){
+   const n=E.node(s);
+   assert(!n.title.includes(' · '));names.add(n.title);
+   if(n.bonusTile!==undefined)tiles.add(n.bonusTile);
+   solve(s,true,1000+i*100);
+  }
+  assert.equal(tiles.size,2);assert.equal(names.size,24);
+  const title=E.node(s).title;
+  assert.match(title,/ · 2$/);
+  E.back(s,1,4000);solve(s,true,5000);
+  assert.equal(E.node(s).title,title);
+ }
+});
+
+test('optional stops grant one star and refill at most one empty slot, never farmable',()=>{
+ for(const jokers of [0,1,3]){
+  const s=E.create(cfg({jokers}),55,0);
+  if(jokers===1)E.help(s,'math',100);
+  for(let i=1;i<=3;i++)solve(s,true,i*1000);
+  assert.equal(new Set(s.bag).size,2);
+  assert.ok(E.challenge(s));
+  const key=E.node(s).challenge.item,other=s.bag.find(x=>x!==key);
+  assert.equal(E.useGear(s,other),false);
+  assert.equal(s.bag.length,2);
+  assert.equal(E.useGear(s,key),true);
+  assert.equal(s.jokers,jokers);
+  assert.equal(s.bag.length,1);
+  assert.equal(E.stats(s).adventures.length,1);
+  assert.equal(E.stats(s).found,jokers===1?1:0);
+  assert.equal(s.attempts.length,3);
+  E.back(s,1,4000);solve(s,true,5000);
+  assert.equal(E.useGear(s,key),null);
+  for(let i=1;i<=6;i++)solve(s,true,5000+i*1000);
+  assert.ok(E.challenge(s));
+  assert.equal(s.bag.length,2);
+  solve(s,true,12000);
+  assert.equal(E.stats(s).adventures.length,1);
+ }
+});
+
+test('backpack and choice never indicate the previous result, survive reload and preserve work',()=>{
+ const start=Date.now()-4000;
+ const round=correct=>{
+  const s=E.create(cfg({deadEndLength:1,players:1}),7,start);
+  solve(s,true,start+1000);solve(s,true,start+2000);solve(s,correct,start+3000);
+  return s;
+ };
+ const s=round(true),detour=round(false);
+ assert.deepEqual(s.bag,detour.bag);
+ assert.deepEqual(E.challenge(s),E.challenge(detour));
+ const ui=playUI(s),key=E.node(s).challenge.item;
+ assert.match(ui.elements.app.innerHTML,/data-action="gear"/);
+ ui.get('work').value='20 + 4';ui.get('result').value='24';
+ ui.click('gear',key);
+ assert.equal(ui.get('work').value,'20 + 4');
+ assert.equal(ui.get('result').value,'24');
+ assert.equal(ui.focused(),'result');
+ ui.render();
+ assert.match(ui.elements.app.innerHTML,/Rätsel gelöst/);
+ ui.click('finish');ui.click('copy');
+ assert.match(ui.report(),/Gelöste Rätsel/);
+ assert.equal(E.stats(ui.read()).adventures.length,1);
+});

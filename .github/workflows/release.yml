@@ -40,7 +40,7 @@ jobs:
             exit 0
           fi
           test -s "releases/$tag.md"
-          zip -q "mathLabyrinth-$tag.zip" index.html style.css app.js engine.js map.js math.js sw.js assets/scenes.jpg assets/worlds.webp
+          zip -q "mathLabyrinth-$tag.zip" index.html style.css app.js engine.js map.js math.js sw.js assets/scenes.jpg assets/worlds.webp assets/places.webp
           unzip -tq "mathLabyrinth-$tag.zip"
           gh release create "$tag" "mathLabyrinth-$tag.zip" --target "$GITHUB_SHA" \
             --title "mathLabyrinth $tag" --notes-file "releases/$tag.md"

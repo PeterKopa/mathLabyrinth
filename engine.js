@@ -164,6 +164,122 @@ const WORLDS={
  forest:{title:'Zauberwald',places:['Baumhaus','Kristallsee','Glühwürmchenpfad','Mondbogen','Eulenbaum','Pilzlichtung'],
   story:['Glühwürmchen tanzen vor der Tür im Baum.','Im Wasser leuchten blaue Kristalle.']}
 };
+// Each place uses a matching scene from the offline atlas.
+const extraPlaces={
+ jungle:[
+  'Bambushain|Der Bambus klappert im Wind.','Papageienbucht|Ein roter Ara ruft vom anderen Ufer.',
+  'Jaguarpfad|Große Pfotenabdrücke führen bergauf.','Seerosensteg|Ein Frosch hüpft von Blatt zu Blatt.',
+  'Smaragdtempel|Ein grüner Stein funkelt im Tor.','Kanuhafen|Ein Kanu schaukelt am Steg.',
+  'Kakaogarten|Gelbe Früchte wachsen direkt am Stamm.','Regenbogenfall|Im Sprühnebel schimmert ein Regenbogen.',
+  'Affenleiter|Ein Äffchen klettert die Sprossen hinauf.','Mangroveninsel|Wurzeln bilden einen Tunnel über dem Wasser.',
+  'Schmetterlingsweg|Blaue Flügel flattern zwischen den Blättern.','Bananenfloß|Das Floß duftet nach reifen Bananen.',
+  'Sonnentreppe|Ein Sonnenstrahl wandert über die Stufen.','Kolibribach|Ein Kolibri schwebt über dem Bach.',
+  'Farnlabyrinth|Die Farne sind höher als ihr.','Schildkrötenstrand|Kleine Spuren führen ins Wasser.',
+  'Trommelturm|Von oben klingt ein Trommelwirbel.','Wolkensteg|Unter dem Steg ziehen Wolken vorbei.'
+ ],
+ pyramid:[
+  'Dünenkamm|Der Wind malt Wellen in den Sand.','Sternensaal|An der Decke funkeln goldene Sterne.',
+  'Karawanenweg|Kamelspuren verraten eine alte Route.','Halle der Stimmen|Jedes Wort kommt als Echo zurück.',
+  'Sphinxplatz|Eine steinerne Katze schaut zur Sonne.','Mondkammer|Ein Halbmond leuchtet auf dem Boden.',
+  'Dattelgarten|Datteln hängen in dicken Büscheln.','Schreiberstube|Eine Papyrusrolle liegt auf dem Tisch.',
+  'Sanduhrplatz|Feiner Sand rieselt durch das Glas.','Käfertor|Ein blauer Käfer schmückt den Torbogen.',
+  'Falkentreppe|Ein Falke kreist über den Stufen.','Türkiskammer|Blaue Mosaike bilden einen Fluss.',
+  'Oasenmarkt|Es duftet nach Minze und Zimt.','Lichthof|Ein Spiegel lenkt Licht auf die Wand.',
+  'Obeliskenweg|Ein langer Schatten weist nach Norden.','Königsgalerie|Goldene Kronen zieren die Wände.',
+  'Quellbrunnen|Kühles Wasser sprudelt aus dem Sand.','Rätselgewölbe|Die Steinplatten tragen Zahlen.'
+ ],
+ forest:[
+  'Haselpfad|Ein Eichhörnchen versteckt eine Nuss.','Libellenteich|Libellen sausen knapp über das Wasser.',
+  'Wurzelhaus|Eine kleine Tür steckt zwischen den Wurzeln.','Feenquelle|Die Tropfen klingeln wie Glöckchen.',
+  'Wipfelturm|Über den Wipfeln schwebt ein Drache.','Sternenufer|Sterne spiegeln sich im See.',
+  'Honigbaum|Es summt in einer hohlen Eiche.','Kristallsteg|Der Steg leuchtet unter euren Füßen.',
+  'Dachsbau|Frische Erde liegt vor einem Tunnel.','Silberinsel|Am Ufer glänzen silberne Kiesel.',
+  'Flüsterhain|Die Blätter flüstern im Wind.','Froschkonzert|Ein kleiner Frosch gibt den Takt an.',
+  'Nusstreppen|Die Stufen sind aus Walnussschalen.','Regenbogenfurt|Bunte Steine führen durch das Wasser.',
+  'Moospalast|Weiches Moos bedeckt das Dach.','Lilienbucht|Eine Blüte öffnet sich im Mondlicht.',
+  'Zapfenpost|Ein Brief steckt unter einem Tannenzapfen.','Otterbach|Zwei Otter rutschen ins Wasser.'
+ ]
+};
+for(const [key,entries] of Object.entries(extraPlaces)){
+ const world=WORLDS[key];
+ world.captions={};
+ for(const entry of entries){
+  const [name,caption]=entry.split('|');
+  world.places.push(name);
+  world.captions[name]=caption;
+ }
+}
+const bonusAtlas=[
+ ['Bambushain','Kakaogarten','Farnlabyrinth','Jaguarpfad','Schmetterlingsweg'],
+ ['Papageienbucht','Kanuhafen','Mangroveninsel','Bananenfloß','Schildkrötenstrand'],
+ ['Dünenkamm','Sphinxplatz','Falkentreppe','Karawanenweg','Obeliskenweg'],
+ ['Sternensaal','Mondkammer','Türkiskammer','Königsgalerie','Rätselgewölbe'],
+ ['Wurzelhaus','Dachsbau','Moospalast','Haselpfad','Flüsterhain'],
+ ['Libellenteich','Feenquelle','Lilienbucht','Froschkonzert','Sternenufer'],
+ ['Glockenturm','Schlosshof','Efeuhof','Zinnenturm','Lindenweg','Burggarten'],
+ ['Rosenhof','Efeubogen','Blumenbogen','Sonnenpforte','Moosgarten','Kieselpfad']
+];
+const mistPlaces=SCENES.concat(SIDE,[['Wasserorgel',1],['Zinnenturm',3]]);
+function choosePlace(s,n,dest){
+ const world=WORLDS[s.config.world];
+ const pool=world?.places?.map((name,i)=>[name,i%2])??mistPlaces;
+ const counts=new Map();
+ for(const id of s.visited){
+  const name=s.nodes[id].title.split(' · ')[0];
+  counts.set(name,(counts.get(name)||0)+1);
+ }
+ const count=place=>counts.get(place[0])||0;
+ const candidates=pool.filter(([name])=>name!==n.title.split(' · ')[0]);
+ const min=Math.min(...candidates.map(count));
+ const least=candidates.filter(place=>count(place)===min);
+ const [name,art]=least[int(rnd(s.seed+s.visited.length*104729),0,least.length-1)];
+ dest.title=name+(min?' · '+(min+1):'');
+ dest.art=art;
+ dest.caption=world?.captions?.[name];
+ const tile=bonusAtlas.findIndex(names=>names.includes(name));
+ if(tile>=0)dest.bonusTile=tile;
+}
+
+const gear={
+ rope:{name:'🪢 Seil',tasks:[['Der tiefe Brunnen','Womit zieht ihr den Eimer hoch?'],['Die Kletterwand','Was könnt ihr oben festknoten?']]},
+ key:{name:'🗝️ Schlüssel',tasks:[['Die alte Truhe','Was passt ins kleine Schloss?'],['Das Gittertor','Womit schließt ihr das Tor auf?']]},
+ lamp:{name:'🏮 Laterne',tasks:[['Der Lesetunnel','Was macht die Schrift im Dunkeln sichtbar?'],['Die Höhle','Was bringt Licht in die Höhle?']]},
+ compass:{name:'🧭 Kompass',tasks:[['Die Weggabelung','Woher wisst ihr, wo Norden liegt?'],['Der Aussichtspunkt','Was zeigt euch die Himmelsrichtungen?']]}
+};
+// Count newly assigned stations on either path. Retries never generate loot.
+function explore(s,n,number){
+ const random=rnd(s.seed+number*7351);
+ const bag=s.bag??=[];
+ const phase=(number+2)%6;
+ if((phase===4||phase===5)&&bag.length<2){
+  const options=Object.keys(gear).filter(k=>!bag.includes(k));
+  n.pickup=options[int(random,0,options.length-1)];
+  bag.push(n.pickup);
+ }
+ if(phase===0&&bag.length===2){
+  const item=bag[int(random,0,1)];
+  s.activeChallenge=n.id;
+  n.challenge={item,index:int(random,0,gear[item].tasks.length-1)};
+ }
+}
+function challenge(s){
+ const c=node(s).challenge;
+ if(!c||c.done||s.activeChallenge!==node(s).id||s.endedAt!==null||s.pausedAt!=null||exploredEnds(s).has(node(s).id))return null;
+ return gear[c.item].tasks[c.index];
+}
+function useGear(s,item){
+ if(!challenge(s)||!s.bag?.includes(item))return null;
+ const n=node(s);
+ if(n.challenge.item!==item)return false;
+ s.bag.splice(s.bag.indexOf(item),1);
+ n.challenge.done=true;
+ n.challenge.refill=s.jokers<s.config.jokers;
+ if(n.challenge.refill){
+  s.jokers++;
+  s.found=(s.found||0)+1;
+ }
+ return true;
+}
 const PAUSE_MS=300000;
 function pausedFor(s,now){
  return s.pausedAt==null?0:Math.min(PAUSE_MS,Math.max(0,now-s.pausedAt));
@@ -409,6 +525,9 @@ function medalsFor(s){
 const SERIES=[
  [10,'🥉 Rechentalent'],[20,'🥈 Rechenprofi'],[30,'🥇 Rechenmeister'],[50,'💎 Mathelegende']
 ];
+function speedText(best){
+ return 'Beste Zeit für fünf kleine Malaufgaben · '+(best.ms/1000).toLocaleString('de-DE')+' s · Nr. '+best.numbers.join(', ');
+}
 function badgesFor(s,corrections){
  const badges=corrections.filter(t=>!t.changed&&!t.solved.helped).map(({first,solved})=>({
   kind:'detective',player:first.player,reason:first.task+' von '+first.value+' auf '+solved.value+' verbessert, ohne Joker.'
@@ -445,13 +564,15 @@ function badgesFor(s,corrections){
    p.fast.push({number:i+1,ms:a.elapsedMs});
    if(p.fast.length>5)p.fast.shift();
    const total=p.fast.reduce((sum,t)=>sum+t.ms,0);
-   if(p.fast.length===5&&total<20000)add('speed',a.player,'Fünf kleine Malaufgaben in '+(total/1000).toLocaleString('de-DE')+' s · Nr. '+p.fast.map(t=>t.number).join(', '));
+   if(p.fast.length===5&&(!p.fastest||total<p.fastest.ms))
+    p.fastest={ms:total,numbers:p.fast.map(t=>t.number)};
   }
   if(a.part===1&&a.stationOK)add('team',null,'Beide Teile gleich richtig · '+a.title+' · Nr. '+(i+1)+' und '+(i+2));
  }
  if(['exit','time'].includes(s.reason)&&s.config.jokers>0&&!s.helps.length&&s.attempts.length)
   add('saver',s.config.players===1?0:null,'Runde abgeschlossen und keinen Joker verbraucht.');
- players.forEach(({best},player)=>{
+ players.forEach(({best,fastest},player)=>{
+  if(fastest&&fastest.ms<20000)add('speed',player,speedText(fastest));
   if(badges.filter(b=>b.kind==='detective'&&b.player===player).length>=3)
    add('sleuth',player,'Drei eigene Fehler ohne Joker verbessert.');
   if(s.practice&&players[player].practice>=3)
@@ -460,7 +581,7 @@ function badgesFor(s,corrections){
   if(tier)badges.push({kind:'series',player,title:tier[1],threshold:tier[0],
    reason:best+' Aufgaben in Folge richtig · ab '+tier[0]+' richtigen Antworten.'});
  });
- return {badges,bests:players.map(p=>p.best)};
+ return {badges,bests:players.map(p=>p.best),speeds:players.map(p=>p.fastest)};
 }
 function collect(s,n,attempts,first){
  s.foundNow=false;
@@ -504,13 +625,7 @@ function prepareNext(s,n,next,now){
  const random=rnd(s.seed+Math.imul(s.visited.length,7919));
  dest.task=s.practice?practiceTask(s,dest,random):freshTask(s,dest,availableType(s,dest),level,s.config,random);
  // Both paths share the same places so the scenery cannot reveal a mistake.
- const places=WORLDS[s.config.world]?.places;
- const pool=places?places.map((name,i)=>[name,i%2]):SCENES.concat(SIDE);
- const scenes=pool.filter(([title])=>title!==n.title.split(' · ')[0]);
- const scene=scenes[int(rnd(s.seed+s.visited.length*104729),0,scenes.length-1)];
- dest.title=scene[0];dest.art=scene[1];
- const count=s.visited.filter(id=>s.nodes[id].title.split(' · ')[0]===dest.title).length;
- if(count)dest.title+=' · '+(count+1);
+ choosePlace(s,n,dest);
 }
 // Unseen stations in older saves may still have the previous grade's mix.
 function availableType(s,n){
@@ -565,6 +680,7 @@ function scheduledPlayer(config,index){
 function assign(s,id){
  if(!s.nodes[id].task||id in s.assigned)return;
  const count=Object.keys(s.assigned).length;
+ explore(s,s.nodes[id],count+1);
  if(s.config.players===2&&s.config.teamEvery&&(count+1)%s.config.teamEvery===0){
   s.nodes[id].partner=partnerTask(s,s.nodes[id]);
   s.assigned[id]=0;
@@ -787,6 +903,11 @@ function possibleCause(a){
    if(Number(copy.join(''))===v)return hint('Zahlendreher','Lies die Ziffern der Reihe nach vor.');
   }
  }
+ const gap=Math.abs(v-target);
+ if(Number.isInteger(gap)&&gap>=2&&gap<=5){
+  const tip=a.type==='add'||a.type==='sub'?'Prüfe noch einmal die Einerstelle.':'Prüfe den letzten Rechenschritt.';
+  return hint('Um '+gap+' zu '+(v>target?'hoch':'niedrig'),tip);
+ }
  return hint('Ursache unklar','Rechne noch einmal in kleinen Schritten.');
 }
 function errorList(attempts){
@@ -803,8 +924,31 @@ function errorList(attempts){
  return errors.reverse();
 }
 
+// Compare only like-for-like first answers. A long answer is not an error.
+function longerAnswers(s,firsts){
+ const groups=new Map(),rows=[];
+ for(const a of firsts){
+  if(a.helped||a.part||!isCorrect(a)||!Number.isFinite(a.elapsedMs))continue;
+  const key=a.player+':'+a.type;
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(a);
+ }
+ for(const group of groups.values()){
+  if(group.length<3)continue;
+  const typical=median(group.map(a=>a.elapsedMs));
+  for(const a of group){
+   if(a.elapsedMs>=10000&&a.elapsedMs>=1.5*typical)
+    rows.push({number:s.attempts.indexOf(a)+1,task:a.task,player:a.player,ms:a.elapsedMs,typical,type:a.type});
+  }
+ }
+ return rows.sort((a,b)=>b.ms-a.ms);
+}
 function stats(s){
  const time=timeline(s,s.endedAt??Date.now());
+ const adventures=s.visited.map(id=>s.nodes[id]).filter(n=>n.challenge?.done).map(n=>{
+  const {item,index,refill}=n.challenge;
+  return gear[item].tasks[index][0]+' · '+gear[item].name+' · '+n.title+(refill?' · Joker aufgefüllt':'');
+ });
  // One record per task keeps a successful retry from inflating the
  // first-try rate. Credit it to the player who actually solved it.
  const tasks=new Map();
@@ -819,7 +963,7 @@ function stats(s){
  }
  const records=[...tasks.values()];
  const corrections=records.filter(t=>t.solved&&t.first!==t.solved);
- const {badges,bests}=badgesFor(s,corrections);
+ const {badges,bests,speeds}=badgesFor(s,corrections);
  const firsts=records.map(t=>t.first);
  const firstByPlayer=player=>firsts.filter(a=>a.player===player);
  const helpers=s.helps.map(h=>{
@@ -850,7 +994,7 @@ function stats(s){
  }
  const per=Array.from({length:s.config.players},(_,player)=>{
   const attempts=s.attempts.filter(a=>a.player===player),first=firstByPlayer(player);
-  return {player,bestStreak:bests[player],total:attempts.length,right:attempts.filter(isCorrect).length,
+  return {player,fastest:speeds[player],bestStreak:bests[player],total:attempts.length,right:attempts.filter(isCorrect).length,
    first:first.length,firstRight:first.filter(isCorrect).length,byType:breakdown(first,false),...learning(player)};
  });
  const repeat=[];
@@ -863,8 +1007,8 @@ function stats(s){
   ...learning(),per,byType:breakdown(firsts,true),repeat,
   walls:s.walls.length,uniqueWalls:new Set(s.walls).size,returns:s.returns,returnSteps:s.returnSteps,
   medals:medalsFor(s),jokers:s.helps.length,found:s.found||0,team:firsts.filter(a=>a.part===1).length,
-  badges,errors:errorList(s.attempts),timeline:time,
+  badges,adventures,longer:longerAnswers(s,firsts),errors:errorList(s.attempts),timeline:time,
   seconds:Math.floor(time.active/1000)};
 }
-const api={activity,possibleCause,practicePlan,practiceRound,DIFFICULTY,rewardLevel,pause,pauseLeft,resume,medalChance,refillChance,attemptKey,WORLDS,applyGrade,typesFor,gradeWeights,compatibleWeights,percentages,TYPES,LABEL,PRESETS,DEFAULT,DEAD_ENDS,deadEndRange,validate,rnd,task,build,create,node,remaining,finish,checkTime,answer,back,jump,journal,returnOptions,knownWall,exploredEnds,refreshWorkChecks,helpStatus,help,stats,isCorrect,exitWindow,changeRange,canReplace,openMistake,detour}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MazeEngine=api;
+const api={speedText,gear,challenge,useGear,activity,possibleCause,practicePlan,practiceRound,DIFFICULTY,rewardLevel,pause,pauseLeft,resume,medalChance,refillChance,attemptKey,WORLDS,applyGrade,typesFor,gradeWeights,compatibleWeights,percentages,TYPES,LABEL,PRESETS,DEFAULT,DEAD_ENDS,deadEndRange,validate,rnd,task,build,create,node,remaining,finish,checkTime,answer,back,jump,journal,returnOptions,knownWall,exploredEnds,refreshWorkChecks,helpStatus,help,stats,isCorrect,exitWindow,changeRange,canReplace,openMistake,detour}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MazeEngine=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

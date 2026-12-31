@@ -2,7 +2,7 @@
 
 [**mathLabyrinth online spielen**](https://mathlabyrinth.poisedlilac32.chatgpt.site)
 
-Die Online-Version ist privat. Nur das Konto, das die Seite veröffentlicht hat, kann sie öffnen. Lokal könnt ihr ohne Anmeldung spielen.
+Die Spielseite ist öffentlich. Alle mit dem Link können spielen. Spielstände bleiben im jeweiligen Browser.
 
 Ein eigenständiges, kooperatives Rechenabenteuer für die **3.–5. Klasse**, nach dem Prinzip des Nebellabyrinths. Keine KI-Aufrufe, keine Benutzerkonten, keine Tracking- oder Serverabhängigkeit im Spiel.
 
@@ -18,6 +18,8 @@ Alternativ statisch hosten, z. B. lokal mit `python3 -m http.server 8000` im Rep
 
 ## Spiel
 
+- Das Ergebnisfeld ist sofort bereit, auch nach einem Schritt zurück oder einer Übernahme. Bei Teamaufgaben startet ihr im ersten Feld.
+- Neue Rechnungen wiederholen keine der letzten zehn neu gestellten Aufgaben. Beide Teile einer Teamaufgabe zählen einzeln. Bei Plus und Mal zählen auch vertauschte Zahlen als Wiederholung. Beim Zurückgehen bleibt die alte Aufgabe erhalten.
 - Wählt ein Labyrinth aus. Neben dem Nebellabyrinth gibt es Dschungel, Pyramide und Zauberwald. Alle Bilder liegen lokal im Spiel.
 - Bei zwei Spielern ist jede fünfte neue Station eine **Teamaufgabe**. Ihr könnt auch jede dritte oder achte wählen oder sie ausschalten. Jeder rechnet einen Teil, dann drückt ihr **Gemeinsam abgeben**. Ihr könnt mit demselben Joker beide Rechenhilfen öffnen. Das Wegbuch zeigt beide Rechnungen.
 
@@ -45,7 +47,7 @@ Die Schatzkammer zeigt für jede Medaille die Rechnung mit Lösung, den Ort, die
 
 Pro Station zählt nur die erste vollständig richtige Abgabe. Bei einer Teamaufgabe müssen beide Antworten gleichzeitig stimmen. Dann erhält das Team eine gemeinsame Medaille für die schwierigere der beiden Aufgaben. Zurückgehen oder Neuladen bringt keine weitere Chance.
 
-| Schwierigkeit | Beispiel | 1. Versuch | 2. Versuch | Ab 3. Versuch | Jokerfund |
+| Schwierigkeit | Beispiel für Klasse 5 | 1. Versuch | 2. Versuch | Ab 3. Versuch | Jokerfund |
 | --- | --- | ---: | ---: | ---: | ---: |
 | Sehr leicht | 8 × 10 | 10 % | 5 % | 2 % | 5 % |
 | Leicht | 7 × 9 | 25 % | 15 % | 5 % | 10 % |
@@ -53,7 +55,7 @@ Pro Station zählt nur die erste vollständig richtige Abgabe. Bei einer Teamauf
 | Schwer | 266 × 3 | 100 % | 100 % | 100 % | 28 % |
 | Sehr schwer | 249 × 13 | 100 % | 100 % | 100 % | 40 % |
 
-Für die Schwierigkeit zählen Rechenart und Zahlen, bei Plus und Minus auch die Überträge. Klammeraufgaben mit Potenzen sind schwer, mit zusätzlicher Subtraktion sehr schwer. Die Zeit beeinflusst die Medaillenchance nicht.
+Für die Schwierigkeit zählen die Klasse beim Erstellen der Aufgabe, die Rechenart und die Zahlen, bei Plus und Minus auch die Überträge. Klammeraufgaben mit Potenzen sind schwer, mit zusätzlicher Subtraktion sehr schwer. Die Zeit beeinflusst die Medaillenchance nicht. In Klasse 3 ist 29 + 8 leicht, 82 + 60 und 6 × 7 sind mittel. Bei 26 + 75 und 56 + 77 gibt es zwei Überträge. Beide zählen als schwer und bringen bei richtiger Lösung sicher eine Medaille.
 
 - 🥇 **Gold** gibt es für den ersten Versuch ohne Joker.
 - 🥈 **Silber** gibt es für den zweiten Versuch ohne Joker.
@@ -65,7 +67,7 @@ Für die Schwierigkeit zählen Rechenart und Zahlen, bei Plus und Minus auch die
 
 - **Fehlerdetektiv** gibt es für jede zunächst falsche Teil- oder Einzelaufgabe, die dieselbe Person ohne Joker und ohne Spielerwechsel selbst korrigiert.
 - **Blitzrechner** gibt es für fünf kleine Malaufgaben beim ersten Versuch ohne Joker in zusammen unter 20 Sekunden. Es zählen die eigenen Einzelaufgaben. Andere Rechenarten dürfen dazwischenliegen.
-- **Rechenserie** gibt es für zehn eigene neue Aufgaben in Folge mit richtiger Antwort. Fehler unterbrechen die Serie.
+- **Rechenserie** – Jede Person erhält das höchste erreichte Abzeichen. Ab 10 richtigen Aufgaben in Folge gibt es 🥉 Rechentalent, ab 20 🥈 Rechenprofi, ab 30 🥇 Rechenmeister und ab 50 💎 Mathelegende. Jeder Fehler beendet die eigene Serie. Eine richtige Korrektur zählt mit. Schon gelöste Aufgaben zählen beim Wiederholen kein zweites Mal. Die Auswertung zeigt auch kürzere Serien an.
 - **Potenzmeister** gibt es für drei Potenzaufgaben, die beim ersten Mal stimmen.
 - **Teamhelden** gibt es, wenn beide Teile einer Teamaufgabe beim ersten Versuch stimmen.
 - **Jokersparer** gibt es, wenn ihr mit verfügbaren Jokern mindestens eine Aufgabe bearbeitet und ohne Jokerhilfe bis zum Ausgang oder Zeitende spielt.
@@ -188,7 +190,7 @@ Jede Spielveröffentlichung erhält eine neue Versionsnummer. Dazu gehören die 
 
 [Tests](https://github.com/PeterKopa/mathLabyrinth/actions/workflows/test.yml) laufen bei Pull Requests nach `main` und bei Änderungen auf `main`. Sie prüfen mit [Arbitre](https://github.com/jdx/arbitre) die Workflows und mit Node.js die Syntax und Spielregeln. Der Job hat nur Leserechte und benötigt keine npm-Installation.
 
-Der [Release-Workflow](https://github.com/PeterKopa/mathLabyrinth/actions/workflows/release.yml) läuft bei Änderungen der `package.json` auf `main` oder nach manuellem Start auf `main`. Nach bestandenen Tests erstellt der Release-Job für neue Versionen den Tag, den GitHub-Release und eine Offline-ZIP. Bereits veröffentlichte Releases bleiben erhalten. Die private Spielseite wird separat aus demselben Stand veröffentlicht.
+Der [Release-Workflow](https://github.com/PeterKopa/mathLabyrinth/actions/workflows/release.yml) läuft bei Änderungen der `package.json` auf `main` oder nach manuellem Start auf `main`. Nach bestandenen Tests erstellt der Release-Job für neue Versionen den Tag, den GitHub-Release und eine Offline-ZIP. Bereits veröffentlichte Releases bleiben erhalten. Die öffentliche Spielseite wird separat aus demselben Stand veröffentlicht.
 
 ## Architektur und Tests
 

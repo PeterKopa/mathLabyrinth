@@ -1069,7 +1069,7 @@ function playUI(initial){
   querySelectorAll(selector){return selector.startsWith('#answerForm input')?
    Object.values(elements).filter(e=>/^(work|result)2?$/.test(e.id)):[];},
   getElementById(id){return elements[id]??={id,value:'',maxLength:2000,panel:{open:false},
-   addEventListener(k,f){this[k]=f;},closest(){return this.panel;},focus(){},
+   addEventListener(k,f){this[k]=f;},closest(){return this.panel;},focus(){document.activeElement=this;},
    setSelectionRange(start,end){this.selected=this.value.slice(start,end);},
    setAttribute(){},showModal(){this.open=true;},close(){this.open=false;}};}
  };
@@ -1078,7 +1078,7 @@ function playUI(initial){
   localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)}
  });
  render();
- return {elements,render,read:()=>JSON.parse(store.get(key)),report:()=>report,
+ return {elements,render,focused:()=>document.activeElement?.id,read:()=>JSON.parse(store.get(key)),report:()=>report,
   get:document.getElementById,click:(action,value)=>handlers.click({target:{closest:()=>({dataset:{action,value}})}}),
   submit:()=>handlers.submit({target:{id:'answerForm'},preventDefault(){}})};
 }
@@ -1236,4 +1236,89 @@ test('release notes, displayed version, offline cache and packaged assets match'
   assert(fs.existsSync(require.resolve('../'+file)));
   assert(workflow.includes(file),file);
  }
+});
+test('grade 3 rewards reflect carries and keep the original grade after a change',()=>{
+ for(const [q,level] of [['29 + 8',2],['26 + 75',4],['56 + 77',4],['82 + 60',3],['6 × 7',3]]){
+  const t={q,grade:3,type:q.includes('×')?'mul':'add'};
+  assert.equal(E.rewardLevel(t),level,q);
+  assert.equal(E.refillChance(t),[0,.05,.10,.18,.28,.40][level]);
+ }
+ assert.deepEqual([3,4,5].map(grade=>E.rewardLevel({type:'add',q:'26 + 75',grade})),[4,3,2]);
+ const s=E.create(cfg({players:1,grade:3,weights:mix({add:100})}),42,0);
+ Object.assign(E.node(s).task,{q:'26 + 75',answer:101});
+ solve(s);
+ E.changeRange(s,{grade:5},true,1300);
+ E.finish(s,'manual',1500);
+ const [m]=E.stats(s).medals;
+ assert.equal(m.grade,3);assert.equal(m.level,4);
+ const ui=playUI(s);ui.click('copy');
+ assert.match(ui.report(),/Schwer · Garantierte Medaille · Klasse 3/);
+});
+test('new questions avoid the last ten including swapped operands and team parts',()=>{
+ for(const grade of [3,4,5])for(const type of E.typesFor(grade)){
+  const s=E.create(cfg({grade,teamEvery:3,weights:mix({[type]:100})}),39,0);
+  const recent=[];
+  for(let i=1;i<=70;i++){
+   const n=E.node(s);
+   for(const t of [n.task,n.partner].filter(Boolean)){
+    assert.equal(t.type,type);
+    const key=['add','mul'].includes(type)?t.q.match(/\d+/g).sort().join(','):t.q;
+    assert(!recent.includes(key),[grade,i,t.q,recent].join(' '));
+    recent.push(key);if(recent.length>10)recent.shift();
+   }
+   if(n.partner)pair(s,true,true,i*30000);
+   else solve(s,true,i*30000);
+  }
+  const last=E.node(s).task.q;
+  E.back(s,1,2100100);
+  if(E.node(s).partner)pair(s,true,true,2100200);
+  else solve(s,true,2100200);
+  assert.equal(E.node(s).task.q,last);
+ }
+});
+test('each player keeps the highest series award and solved tasks cannot be farmed',()=>{
+ const s=E.create(cfg({players:1}),23,0);
+ for(let i=1;i<=51;i++){
+  solve(s,true,i*1000);
+  const st=E.stats(s),series=st.badges.filter(b=>b.kind==='series');
+  assert.equal(st.per[0].bestStreak,i);
+  assert.deepEqual(series.map(b=>b.threshold),[10,20,30,50].filter(k=>k<=i).slice(-1));
+ }
+ E.back(s,1,52000);solve(s,true,53000);
+ assert.equal(E.stats(s).per[0].bestStreak,51);
+ const team=E.create(cfg({teamEvery:3}),19,0);
+ for(let i=1;i<=15;i++)E.node(team).partner?pair(team,true,true,i*1000):solve(team,true,i*1000);
+ assert.deepEqual(E.stats(team).per.map(p=>p.bestStreak),[10,10]);
+});
+test('correcting answer 28 after a detour gives 29 in a row through answer 57',()=>{
+ const s=E.create(cfg({grade:3,players:1,weights:E.PRESETS[3],deadEndLength:1}),53,0);
+ for(let i=1;i<=29;i++)solve(s,i!==28,i*1000);
+ assert(E.node(s).wall);
+ E.back(s,2,29500);
+ for(let i=30;i<=57;i++)solve(s,true,i*1000);
+ E.finish(s,'exit',58000);
+ const st=E.stats(s);
+ assert.equal(st.firstRight,55);assert.equal(st.right,56);
+ assert.equal(st.per[0].bestStreak,29);
+ const ui=playUI(s);ui.click('copy');
+ for(const text of [ui.report(),ui.elements.app.innerHTML]){
+  assert.match(text,/🥈 Rechenprofi/);assert.match(text,/Längste Serie: 29/);
+  assert.doesNotMatch(text,/Rechentalent|Rechenmeister/);
+ }
+});
+test('touch focus starts on the result even with working, after takeover, team and back',()=>{
+ const s=E.create(cfg({teamEvery:3,weights:mix({mix:100})}),8,Date.now()-4000);
+ assert(E.node(s).task.work);
+ const ui=playUI(s);
+ assert.equal(ui.focused(),'result');
+ ui.get('work').focus();ui.click('takeover');
+ assert.equal(ui.focused(),'result');
+ for(let i=0;i<2;i++){
+  ui.get('work').focus();
+  ui.get('result').value=String(E.node(ui.read()).task.answer);
+  ui.submit();assert.equal(ui.focused(),'result');
+ }
+ assert(E.node(ui.read()).partner);
+ ui.get('result2').focus();ui.click('back','1');
+ assert.equal(ui.focused(),'result');
 });

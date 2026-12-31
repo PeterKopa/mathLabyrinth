@@ -1,5 +1,5 @@
 (function(){'use strict';
-const VERSION='0.2.0';
+const VERSION='0.3.0';
 const E=window.MazeEngine, app=document.getElementById('app'),modal=document.getElementById('modal'),modalContent=document.getElementById('modalContent'),modalTitle=document.getElementById('modal-title'),header=document.getElementById('headerStatus');
 const STORAGE='mathLabyrinth.session.v1',CFG='mathLabyrinth.config.v1';
 const ICONS=['🐼','🧙','🐉','🦊','🛡️','🦌','⛄','🧭','🐧','🦉'];
@@ -181,6 +181,7 @@ Probe: 52 · 3 + 2 = 158</pre></details>`}
 = (8 + 8) · 4
 = 16 · 4
 = 64</pre><p>Für 2⁵ könnt ihr auch 2^5 oder „2 hoch 5“ schreiben.</p></details>`:''}
+  <p>Bei neuen Aufgaben bleiben die letzten zehn Rechnungen außen vor. Auch 4 × 8 und 8 × 4 zählen dabei als dieselbe Aufgabe.</p>
   <h3>3 · Findet den Weg zurück</h3>
   <p>Wie viele Aufgaben nach einem falschen Abzweig bis zur Mauer kommen, hängt von eurer gewählten Stufe ab. Erst an der Mauer erinnert euch das Spiel ans Nachprüfen. Tippt im Wegbuch auf einen Ort auf der Karte, um die Rechnung zu sehen. Auch mehrere Schritte zurück sind kostenlos.</p>
   <p>💎 Ein gemeinsamer Joker zeigt euch beim Rechnen die Schritte. An einer Mauer zeigt er, wo ihr falsch abgebogen seid. Ihr könnt jede Hilfe kopieren und kostenlos wieder öffnen. Übernehmt die Schritte ins Rechenblatt oder hängt sie an eure Notizen an. Füllt die Fragezeichen selbst aus.</p>
@@ -188,12 +189,12 @@ Probe: 52 · 3 + 2 = 158</pre></details>`}
   <p>Die Uhr läuft auch im Wegbuch und in Menüs weiter. Kurz vor Schluss öffnet eine richtige neue Aufgabe auf dem Hauptweg den Ausgang. Bei 0:00 dürft ihr die aktuelle Aufgabe in Ruhe fertig rechnen. Die Antwort zählt noch. Mit „Pause“ stoppt ihr die Uhr für bis zu fünf Minuten. Danach läuft sie von selbst weiter.</p>
   <h3>5 · Entdeckt eure Schätze</h3>
   <p>Leere Jokerplätze können sich unterwegs wieder füllen. Das klappt besonders oft, wenn ihr eine schwere Aufgabe gleich ohne Hilfe löst.</p>
-  <p>🏅 Für jede gelöste schwere oder sehr schwere Aufgabe ist eine Medaille sicher. Bei leichteren Aufgaben entscheidet auch das Glück. Für die Schwierigkeit zählt die Rechnung selbst. Im Team zählt der schwierigere Teil.</p>
+  <p>🏅 Für jede gelöste schwere oder sehr schwere Aufgabe ist eine Medaille sicher. Bei leichteren Aufgaben entscheidet auch das Glück. Die Schwierigkeit hängt von der Rechnung und eurer Klasse ab. Im Team zählt der schwierigere Teil.</p>
   <p>🥇 Gold gibt es im ersten Versuch, 🥈 Silber im zweiten. Mit Joker oder ab dem dritten Versuch gibt es 🥉 Bronze. Die Medaillen seht ihr am Ende, auch nach Ablauf der Uhr.</p>
   <details><summary>Wie bekomme ich Abzeichen?</summary>
   <ul><li>🔎 Fehlerdetektiv – Verbessere deinen eigenen Fehler ohne Joker.</li>
   <li>⚡ Blitzrechner – Löse fünf kleine Malaufgaben einzeln beim ersten Mal ohne Joker in zusammen unter 20 Sekunden.</li>
-  <li>🔥 Rechenserie – Löse zehn neue Aufgaben hintereinander richtig.</li>
+  <li>🔥 Deine längste Serie zählt. Ab 10 richtigen Aufgaben in Folge bist du 🥉 Rechentalent, ab 20 🥈 Rechenprofi, ab 30 🥇 Rechenmeister und ab 50 💎 Mathelegende. Eine Korrektur zählt mit. Jede Aufgabe zählt nur einmal.</li>
   <li>🧠 Potenzmeister – Löse drei Potenzaufgaben auf Anhieb.</li>
   <li>🤝 Teamhelden – Löst beide Teile beim ersten Versuch richtig.</li>
   <li>💎 Jokersparer – Spielt mit Jokern bis zum Schluss, ohne einen zu nutzen.</li></ul></details>
@@ -282,11 +283,15 @@ function currentTask(){
     <button type="submit" class="primary">Gemeinsam abgeben</button>`:taskFields(n.task,activePlayer())}
   <p class="notice" id="answerError" role="alert"></p></form>`;
 }
+function focusResult(){
+ document.getElementById('result')?.focus?.();
+}
 function switchPlayer(){
  takeover=!takeover;
  const p=activePlayer();
  document.querySelector('.active-player').innerHTML=`<span>${esc(state.config.avatars[p])}</span> Spieler ${p+1} ist dran`;
  document.querySelector('[data-action=takeover]').textContent=`Spieler ${2-p} übernimmt`;
+ focusResult();
 }
 function stepLabel(count){return count===1?'1 Schritt zurück':count+' Schritte zurück';}
 function returnButtons(expanded){
@@ -325,8 +330,7 @@ function game(){
    </div>
   </div>`;
  tick();
- const result=document.getElementById('result');
- if(result&&window.matchMedia('(pointer:fine)').matches&&!n.task.work)result.focus({preventScroll:true});
+ if(mode==='play'&&!n.wall&&!closed)focusResult();
 }
 function history(){
  const model=window.MazeMap.layout(state);
@@ -589,7 +593,8 @@ function reportText(){
  lines.push('','## Spieler');
  for(const p of st.per){
   lines.push('','### '+person(p.player),'','- Alle Antworten: '+p.right+'/'+p.total+' richtig',
-   '- Erstantworten: '+p.firstRight+'/'+p.first+' richtig');
+   '- Erstantworten: '+p.firstRight+'/'+p.first+' richtig',
+   '- Längste Serie: '+p.bestStreak);
   if(st.per.length>1)breakdown(p,false);
  }
  if(st.repeat.length){
@@ -624,7 +629,7 @@ function medalInfo(m){
  const chance=E.medalChance(m.level,m.attempt);
  const why=m.legacy?'Früherer Fund':chance===1?'Garantierte Medaille':'Fundchance '+Math.round(chance*100)+' %';
  return {icon,metal,title,who:recipient(m.player)+' · '+m.title,
-  difficulty:E.DIFFICULTY[m.level]+' · '+why,
+  difficulty:E.DIFFICULTY[m.level]+' · '+why+' · Klasse '+m.grade,
   reason:m.attempt+'. Versuch '+(m.helped?'mit Joker':'ohne Joker')+' · '+time};
 }
 function awardLines(st){
@@ -633,7 +638,7 @@ function awardLines(st){
    const info=medalInfo(m);
    return [info.icon+' '+info.metal+' – '+info.title,info.who,...m.equations,info.difficulty,info.reason].join(' · ');
   }),
-  ...st.badges.map(b=>badgeNames[b.kind]+' · '+recipient(b.player)+' · '+b.reason)
+  ...st.badges.map(b=>(b.title??badgeNames[b.kind])+' · '+recipient(b.player)+' · '+b.reason)
  ];
 }
 function medalCard(m){
@@ -660,7 +665,7 @@ function treasure(st){
     '<p>Diesmal war keine Medaille dabei. Für jede gelöste schwere oder sehr schwere Aufgabe gibt es garantiert eine.</p>'}
   ${rest.length?`<details><summary>Alle weiteren Medaillen (${rest.length})</summary><ul class="medal-list">${rest.join('')}</ul></details>`:''}
   ${st.badges.length?`<h3>Eure Abzeichen</h3><ul class="badge-list">${st.badges.map(b=>
-   `<li><strong>${badgeNames[b.kind]} · ${esc(recipient(b.player))}</strong><p>${formatQ(b.reason)}</p></li>`).join('')}</ul>`:''}
+   `<li><strong>${b.title??badgeNames[b.kind]} · ${esc(recipient(b.player))}</strong><p>${formatQ(b.reason)}</p></li>`).join('')}</ul>`:''}
   <p>${state.config.players===2?'Teamaufgaben bearbeitet: '+st.team+' · ':''}Joker übrig: ${state.jokers}</p>
  </section>`;
 }
@@ -686,7 +691,7 @@ function end(){
   ${learningSummary(st)}
   <h2>Spieler</h2>
   <table class="report-table"><thead><tr><th>Spieler</th><th class="num">Erstantworten</th><th class="num">Alle Antworten</th></tr></thead>
-  <tbody>${st.per.map(p=>`<tr><td>${esc(person(p.player))}</td><td class="num">${p.firstRight}/${p.first}</td><td class="num">${p.right}/${p.total}</td></tr>`).join('')}</tbody></table>
+  <tbody>${st.per.map(p=>`<tr><td>${esc(person(p.player))}<br><small>Längste Serie: ${p.bestStreak}</small></td><td class="num">${p.firstRight}/${p.first}</td><td class="num">${p.right}/${p.total}</td></tr>`).join('')}</tbody></table>
   <h2>Fehlerkontrolle</h2>
   <p>${st.corrected} korrigierte Erstantworten · ${st.returns} Rückkehrentscheidungen</p>
   ${mistakes.length?`<div class="table-wrap">

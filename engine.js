@@ -79,7 +79,7 @@ function schedule(weights,r,offset=0){
  for(let i=0;i<offset%total;i++)next();
  return next;
 }
-function task(type,level,c,r){
+function task(type,level,c,r,expand=false){
  if(!typesFor(c.grade).includes(type))throw Error('Diese Rechenart ist für die gewählte Klasse nicht verfügbar.');
  const l=Math.max(1,Math.min(5,level));let a,b,q,answer,hint,remainder,work=false,kind=type;
  const small=mode=>c.grade===3||mode==='small'||(mode==='both'&&r()<.75);
@@ -99,11 +99,11 @@ function task(type,level,c,r){
   hint=withRest?'Suche das größte Vielfache des Teilers, das noch passt. Was bleibt übrig?':'Suche die fehlende Zahl in der passenden Malaufgabe: Teiler × gesuchte Zahl = Ausgangszahl.';
   break;
  }
- case 'pow':{const choices=l<=2?[[2,2],[3,2],[4,2],[2,3],[2,4]]:l===3?[[2,5],[3,3],[5,2],[6,2],[4,3]]:[[2,5],[3,4],[4,4],[5,3],[6,3],[7,3],[9,2]];[a,b]=choices[int(r,0,choices.length-1)];q=`${a}^${b}`;answer=a**b;hint='Die Hochzahl sagt, wie oft die Basis als Faktor vorkommt. Schreibe die Faktoren hintereinander.';work=b>=3&&l>=3;break;}
+ case 'pow':{const choices=expand?[[2,2],[3,2],[4,2],[2,3],[2,4],[5,2],[6,2],[7,2],[8,2],[9,2],[10,2],[2,5],[3,3],[4,3]]:l<=2?[[2,2],[3,2],[4,2],[2,3],[2,4]]:l===3?[[2,5],[3,3],[5,2],[6,2],[4,3]]:[[2,5],[3,4],[4,4],[5,3],[6,3],[7,3],[9,2]];[a,b]=choices[int(r,0,choices.length-1)];q=`${a}^${b}`;answer=a**b;hint='Die Hochzahl sagt, wie oft die Basis als Faktor vorkommt. Schreibe die Faktoren hintereinander.';work=b>=3&&l>=3;break;}
  case 'mix':{a=int(r,2,l<=2?4:6);b=int(r,2,l<=2?3:4);const x=int(r,2,l+5),y=int(r,2,l+4);if(l<=2){q=`(${x} + ${a}^${b}) × ${y}`;answer=(x+a**b)*y;}else{const z=int(r,2,Math.min(60,(x+a**b)*y));q=`(${x} + ${a}^${b}) × ${y} − ${z}`;answer=(x+a**b)*y-z;}hint='Rechne zuerst die Potenz in der Klammer, dann die Klammer und danach die übrigen Rechenarten.';work=true;break;}
  default:throw Error('Unbekannte Aufgabe');
  }
- return {type,kind,q,answer,hint,work,level:l,...(remainder?{remainder}:{})};
+ return {type,kind,q,answer,hint,work,grade:c.grade,level:l,...(remainder?{remainder}:{})};
 }
 // Two distinct corridors per fork. Any of the three headings can be
 // assigned to either outcome, so a direction never gives a verdict.
@@ -186,18 +186,54 @@ function pauseLeft(s,now=Date.now()){
 function activeMs(s,now){
  return Math.max(0,now-s.startedAt-(s.pausedMs||0)-pausedFor(s,now));
 }
+// Compare commutative pairs in both directions. Revisited stations keep their
+// original questions, including the two parts of an existing team task.
+function questionKey(t){
+ if(t.type==='add'||t.type==='mul'){
+  const [a,b]=t.q.match(/\d+/g).map(Number);
+  return t.type+':'+Math.min(a,b)+','+Math.max(a,b);
+ }
+ return t.type+':'+t.q;
+}
+function freshTask(s,dest,type,level,options,r,partner=false){
+ const recent=[];
+ if(partner)recent.push(dest.task);
+ for(let i=s.visited.length-1;i>=0&&recent.length<10;i--){
+  const n=s.nodes[s.visited[i]];
+  if(!n.task||n===dest)continue;
+  if(n.partner)recent.push(n.partner);
+  recent.push(n.task);
+ }
+ const blocked=new Set(recent.slice(0,10).map(questionKey));
+ // Also avoid the starting fork after a long detour and the task just replaced.
+ const current=node(s);
+ if(current.task?.q)blocked.add(questionKey(current.task));
+ if(current.partner?.q)blocked.add(questionKey(current.partner));
+ let fallback;
+ function accept(t){
+  if(blocked.has(questionKey(t)))return false;
+  if(partner&&t.answer===dest.task.answer){fallback??=t;return false;}
+  return true;
+ }
+ for(let i=0;i<32;i++){
+  const t=task(type,level,options,r);
+  if(accept(t))return t;
+ }
+ // Sweep the range deterministically. Each generator has more distinct
+ // problems than blocked slots, including rounds with only powers.
+ for(let i=0;i<256;i++){
+  let draw=0;
+  const t=task(type,level,options,()=>((draw++%2?Math.floor(i/16):i%16)+.5)/16,true);
+  if(accept(t))return t;
+ }
+ if(fallback)return fallback;
+ throw Error('Im gewählten Bereich fehlt eine neue Aufgabe.');
+}
 function partnerTask(s,n){
  const r=rnd(s.seed+Math.imul(s.visited.length,45691));
- // Keep both halves in the same number range even when the mix allows both.
  const options={...s.config};
  if(n.task.type==='mul'||n.task.type==='div')options[n.task.type+'Mode']=n.task.kind.split('-')[1];
- for(let k=0;k<32;k++){
-  const t=task(n.task.type,n.task.level,options,r);
-  if(t.q!==n.task.q&&(t.answer!==n.task.answer||k>15))return t;
- }
- // The two boundary samples differ in every supported exercise family.
- const low=task(n.task.type,n.task.level,options,()=>0);
- return low.q!==n.task.q?low:task(n.task.type,n.task.level,options,()=>.99999);
+ return freshTask(s,n,n.task.type,n.task.level,options,r,true);
 }
 function attemptKey(a){return a.part===2?a.id+'-2':a.id;}
 // The maze level influences generation, never the reward for the same problem.
@@ -206,32 +242,41 @@ function rewardLevel(t){
  const [a,b]=String(t.q??t.task??'').match(/\d+/g)?.map(Number)??[];
  if(!Number.isFinite(b))return 1;
  const high=Math.max(a,b),low=Math.min(a,b);
+ const grade=t.grade??5;
  switch(t.type){
  case 'mul':
   if(low<=1||a===10||b===10)return high<=10?1:2;
-  if(high<=10)return [2,5].includes(low)||high===5?1:2;
+  if(high<=10)return [2,5].includes(low)||high===5?1:grade===3?3:2;
   if(high%10===0&&low<=10)return high<=100?2:3;
   if(low>=11)return high>=100?5:4;
-  return high>=100?4:3;
+  return high>=100||grade===4?4:3;
  case 'div':{
   const quotient=Math.floor(a/b);
-  const base=b<=10&&quotient<=10?(b===10||b===2||b===5?1:2):
-   b>10&&a>=100?5:b>10||a>=100?4:3;
+  const base=b<=10&&quotient<=10?(b===10||b===2||b===5?1:grade===3?3:2):
+   b>10&&a>=100?5:b>10||a>=100||grade===4?4:3;
   return Math.min(5,base+Number(a%b!==0));
  }
  case 'add':case 'sub':{
   const sub=t.type==='sub';
   const carry=k=>sub?a%k<b%k:a%k+b%k>=k;
   if(low===0||sub&&a===b)return 1;
-  if(high<100)return high<=20||!carry(10)?1:2;
-  return 3+Number(carry(10)&&carry(100));
+  const tens=carry(10),hundreds=carry(100);
+  if(high<100){
+   if(hundreds&&grade===3)return tens?4:3;
+   if(hundreds&&grade===4)return tens?3:2;
+   if(grade===3&&tens&&low>=10)return 3;
+   return high<=20||!tens?1:2;
+  }
+  if(grade===3)return 3+Number(tens)+Number(hundreds);
+  if(grade===4)return 3+Number(tens||hundreds);
+  return 3+Number(tens&&hundreds);
  }
  case 'pow':return a**b>=100?4:b>=3&&a**b>16?3:2;
  case 'mix':return /[−-]/.test(t.q??t.task)?5:4;
  default:return 1;
  }
 }
-function stationLevel(parts){return Math.max(...parts.map(rewardLevel));}
+function stationLevel(parts,grade){return Math.max(...parts.map(a=>rewardLevel({grade,...a})));}
 function refillChance(t){
  return [0,.05,.10,.18,.28,.40][rewardLevel(t)];
 }
@@ -252,23 +297,26 @@ function medalsFor(s){
   const parts=a.part===1?[a,s.attempts[i+1]]:[a];
   if(!parts.every(p=>p&&p.id===a.id&&isCorrect(p)))continue;
   won.add(a.id);
-  const level=stationLevel(parts),chance=medalChance(level,attempt);
+  const level=stationLevel(parts,s.config.grade),chance=medalChance(level,attempt);
   const roll=rnd(s.seed+Math.imul(positions.get(a.id),168601))();
   if(!previous.has(a.id)&&roll>=chance)continue;
   const helped=parts.some(p=>p.helped);
   const metal=helped||attempt>=3?'bronze':attempt===2?'silver':'gold';
-  medals.push({id:a.id,title:a.title,player:a.part?null:a.player,attempt,level,helped,metal,
+  medals.push({id:a.id,title:a.title,player:a.part?null:a.player,attempt,level,grade:a.grade??s.config.grade,helped,metal,
    type:a.part?'team':a.type,elapsedMs:a.elapsedMs,
    equations:parts.map(p=>p.task+' = '+p.value),legacy:roll>=chance});
  }
  return medals;
 }
+const SERIES=[
+ [10,'🥉 Rechentalent'],[20,'🥈 Rechenprofi'],[30,'🥇 Rechenmeister'],[50,'💎 Mathelegende']
+];
 function badgesFor(s,corrections){
  const badges=corrections.filter(t=>!t.changed&&!t.solved.helped).map(({first,solved})=>({
   kind:'detective',player:first.player,reason:first.task+' von '+first.value+' auf '+solved.value+' verbessert, ohne Joker.'
  }));
- const seen=new Set(),earned=new Set();
- const players=Array.from({length:s.config.players},()=>({streak:[],fast:[],powers:[]}));
+ const seen=new Set(),solved=new Set(),earned=new Set();
+ const players=Array.from({length:s.config.players},()=>({streak:0,best:0,fast:[],powers:[]}));
  function add(kind,player,reason){
   const key=kind+'-'+player;
   if(earned.has(key))return;
@@ -276,15 +324,19 @@ function badgesFor(s,corrections){
  }
  for(const [i,a] of s.attempts.entries()){
   const p=players[a.player],key=attemptKey(a),right=isCorrect(a);
-  if(!right)p.streak=[];
+  // A corrected result can start a new streak. Replaying a solved
+  // question never lengthens it, even after switching players.
+  if(!right)p.streak=0;
+  else if(!solved.has(key)){
+   solved.add(key);
+   p.best=Math.max(p.best,++p.streak);
+  }
   if(seen.has(key))continue;
   seen.add(key);
   if(!right){
    if(a.kind==='mul-small')p.fast=[];
    continue;
   }
-  p.streak.push(i+1);
-  if(p.streak.length===10)add('series',a.player,'Zehn Aufgaben in Folge richtig · Nr. '+p.streak.join(', '));
   if(a.type==='pow'){
    p.powers.push(i+1);
    if(p.powers.length===3)add('powers',a.player,'Drei Potenzen im ersten Versuch · Nr. '+p.powers.join(', '));
@@ -300,7 +352,12 @@ function badgesFor(s,corrections){
  }
  if(['exit','time'].includes(s.reason)&&s.config.jokers>0&&!s.helps.length&&s.attempts.length)
   add('saver',s.config.players===1?0:null,'Runde abgeschlossen und keinen Joker verbraucht.');
- return badges;
+ players.forEach(({best},player)=>{
+  const tier=SERIES.filter(([limit])=>best>=limit).at(-1);
+  if(tier)badges.push({kind:'series',player,title:tier[1],threshold:tier[0],
+   reason:best+' Aufgaben in Folge richtig · ab '+tier[0]+' richtigen Antworten.'});
+ });
+ return {badges,bests:players.map(p=>p.best)};
 }
 function collect(s,n,attempts,first){
  s.foundNow=false;
@@ -341,7 +398,7 @@ function prepareNext(s,n,next,now){
  if(!dest.task)return;
  const elapsed=activeMs(s,now);
  const level=next.startsWith('m')?Math.min(5,1+Math.floor(5*elapsed/(s.config.duration*60000))):Math.max(1,n.task.level-1);
- dest.task=task(availableType(s,dest),level,s.config,rnd(s.seed+Math.imul(s.visited.length,7919)));
+ dest.task=freshTask(s,dest,availableType(s,dest),level,s.config,rnd(s.seed+Math.imul(s.visited.length,7919)));
  // Both paths share the same places so the scenery cannot reveal a mistake.
  const places=WORLDS[s.config.world]?.places;
  const pool=places?places.map((name,i)=>[name,i%2]):SCENES.concat(SIDE);
@@ -384,7 +441,7 @@ function changeRange(s,settings,replaceCurrent=false,now=Date.now()){
   }
  }
  if(replace)s.taskSince=now;
- if(replace)n.task=task(availableType(s,n),n.task.level,c,rnd(s.seed+Math.imul(s.visited.length,7919)));
+ if(replace)n.task=freshTask(s,n,availableType(s,n),n.task.level,c,rnd(s.seed+Math.imul(s.visited.length,7919)));
  if(replace&&n.partner)n.partner=partnerTask(s,n);
  return !!replace;
 }
@@ -441,7 +498,7 @@ function makeAttempt(s,n,t,part,input,now){
  const entered=withRest?result+' Rest '+Number(rest):result;
  const expected=withRest?t.answer+' Rest '+t.remainder:t.answer;
  const elapsedMs=Number.isFinite(s.taskSince)&&now>=s.taskSince?now-s.taskSince:null;
- return {elapsedMs,part,id:n.id,title:n.title,task:t.q,type:t.type,kind:t.kind,expected,value:entered,ok:entered===expected,
+ return {elapsedMs,part,grade:t.grade??s.config.grade,id:n.id,title:n.title,task:t.q,type:t.type,kind:t.kind,expected,value:entered,ok:entered===expected,
   workCheck,assigned,player,work:String(work).trim()?String(work):'',at:now,helped:s.helps.some(h=>h.id===n.id||h.target===n.id)};
 }
 function answer(s,value,player,work='',now=Date.now(),rest,partner){
@@ -596,6 +653,7 @@ function stats(s){
  }
  const records=[...tasks.values()];
  const corrections=records.filter(t=>t.solved&&t.first!==t.solved);
+ const {badges,bests}=badgesFor(s,corrections);
  const firsts=records.map(t=>t.first);
  const firstByPlayer=player=>firsts.filter(a=>a.player===player);
  const helpers=s.helps.map(h=>{
@@ -626,7 +684,7 @@ function stats(s){
  }
  const per=Array.from({length:s.config.players},(_,player)=>{
   const attempts=s.attempts.filter(a=>a.player===player),first=firstByPlayer(player);
-  return {player,total:attempts.length,right:attempts.filter(isCorrect).length,
+  return {player,bestStreak:bests[player],total:attempts.length,right:attempts.filter(isCorrect).length,
    first:first.length,firstRight:first.filter(isCorrect).length,byType:breakdown(first,false),...learning(player)};
  });
  const repeat=[];
@@ -639,7 +697,7 @@ function stats(s){
   ...learning(),per,byType:breakdown(firsts,true),repeat,
   walls:s.walls.length,uniqueWalls:new Set(s.walls).size,returns:s.returns,returnSteps:s.returnSteps,
   medals:medalsFor(s),jokers:s.helps.length,found:s.found||0,team:firsts.filter(a=>a.part===1).length,
-  badges:badgesFor(s,corrections),
+  badges,
   seconds:Math.floor(activeMs(s,s.endedAt??Date.now())/1000)};
 }
 const api={DIFFICULTY,rewardLevel,pause,pauseLeft,resume,medalChance,refillChance,attemptKey,WORLDS,applyGrade,typesFor,gradeWeights,compatibleWeights,percentages,TYPES,LABEL,PRESETS,DEFAULT,DEAD_ENDS,deadEndRange,validate,rnd,task,build,create,node,remaining,finish,checkTime,answer,back,jump,journal,returnOptions,knownWall,exploredEnds,refreshWorkChecks,helpStatus,help,stats,isCorrect,exitWindow,changeRange,canReplace,openMistake,detour}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MazeEngine=api;

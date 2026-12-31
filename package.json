@@ -1,6 +1,6 @@
 {
   "name": "mathlabyrinth",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Offline-Rechenabenteuer für Klasse 3 bis 5",
   "scripts": {

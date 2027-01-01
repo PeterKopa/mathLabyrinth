@@ -240,27 +240,73 @@ function choosePlace(s,n,dest){
  if(tile>=0)dest.bonusTile=tile;
 }
 
+// Keep the first two puzzles of the original items at their saved indices.
 const gear={
- rope:{name:'🪢 Seil',tasks:[['Der tiefe Brunnen','Womit zieht ihr den Eimer hoch?'],['Die Kletterwand','Was könnt ihr oben festknoten?']]},
- key:{name:'🗝️ Schlüssel',tasks:[['Die alte Truhe','Was passt ins kleine Schloss?'],['Das Gittertor','Womit schließt ihr das Tor auf?']]},
- lamp:{name:'🏮 Laterne',tasks:[['Der Lesetunnel','Was macht die Schrift im Dunkeln sichtbar?'],['Die Höhle','Was bringt Licht in die Höhle?']]},
- compass:{name:'🧭 Kompass',tasks:[['Die Weggabelung','Woher wisst ihr, wo Norden liegt?'],['Der Aussichtspunkt','Was zeigt euch die Himmelsrichtungen?']]}
+ rope:{name:'🪢 Seil',tasks:[
+  ['Der tiefe Brunnen','Womit zieht ihr den Eimer hoch?'],['Die Kletterwand','Was könnt ihr oben festknoten?'],
+  ['Das Floß','Womit bindet ihr die Stämme zusammen?'],['Der Anlegeplatz','Womit macht ihr euer Boot am Pfosten fest?']]},
+ key:{name:'🗝️ Schlüssel',tasks:[
+  ['Die alte Truhe','Was passt ins kleine Schloss?'],['Das Gittertor','Womit schließt ihr das Tor auf?'],
+  ['Der Kartenkasten','Was lässt sich im Schloss drehen?'],['Die Turmuhr','Womit zieht ihr das Uhrwerk auf?']]},
+ lamp:{name:'🏮 Laterne',tasks:[
+  ['Der Lesetunnel','Was macht die Schrift im Dunkeln sichtbar?'],['Die Höhle','Was bringt Licht in die Höhle?'],
+  ['Das Leuchtzeichen','Womit könnt ihr ein Lichtsignal geben?'],['Das Schattenspiel','Was leuchtet hinter euren Händen?']]},
+ compass:{name:'🧭 Kompass',tasks:[
+  ['Die Weggabelung','Woher wisst ihr, wo Norden liegt?'],['Der Aussichtspunkt','Was zeigt euch die Himmelsrichtungen?'],
+  ['Der Wolkenpfad','Ohne Sonne nach Westen. Was hilft euch?'],['Die drehende Karte','Wie richtet ihr die Karte nach Norden aus?']]},
+ ladder:{name:'🪜 Leiter',tasks:[
+  ['Die Gartenmauer','Womit steigt ihr Sprosse für Sprosse hinauf?'],['Das hohe Regal','Was stellt ihr zum Hinaufsteigen ans Regal?'],
+  ['Die Baumkrone','Was lehnt ihr zum Hochsteigen an den Apfelbaum?'],['Die Dachluke','Worauf klettert ihr zur Luke in der Decke?']]},
+ bucket:{name:'🪣 Eimer',tasks:[
+  ['Die durstigen Blumen','Worin tragt ihr Wasser zu den Beeten?'],['Der Wasserkran','Was füllt ihr bis zum Rand und tragt es am Henkel?'],
+  ['Das Wasserrad','Womit schöpft ihr Wasser für das Rad?'],['Der Regenschauer','Worin sammelt ihr fünf Liter Regenwasser?']]},
+ lens:{name:'🔍 Lupe',tasks:[
+  ['Die winzige Schrift','Was lässt die Buchstaben größer aussehen?'],['Die Spur im Sand','Wie seht ihr die winzigen Zehenabdrücke größer?'],
+  ['Der Glitzerstein','Womit vergrößert ihr die kleinen Kristalle?'],['Das Blattmuster','Was macht die feinsten Blattadern größer?']]},
+ shovel:{name:'🪏 Schaufel',tasks:[
+  ['Die Schatzinsel','Womit grabt ihr die Kiste aus?'],['Der kleine Setzling','Wie hebt ihr ein Pflanzloch aus?'],
+  ['Der Sandberg','Womit schaufelt ihr Sand vom Weg?'],['Der Wassergraben','Was hilft euch, eine tiefe Rinne zu graben?']]},
+ canoe:{name:'🛶 Kanu',tasks:[
+  ['Der breite Fluss','Womit paddelt ihr ans andere Ufer?'],['Die Schilfbucht','Worin könnt ihr über den See gleiten?'],
+  ['Die Inselpost','Was trägt euch und die Briefe übers Wasser?'],['Der Bootssteg','Wo steigt ihr ein, bevor ihr lospaddelt?']]},
+ feather:{name:'🪶 Feder',tasks:[
+  ['Die Flaschenpost','Was taucht ihr zum Schreiben in Tinte?'],['Das Gästebuch','Womit schreibt ihr einen Gruß aus dem Tintenfass?'],
+  ['Die Luftprobe','Was ist so leicht, dass es im Luftzug schwebt?'],['Der Kartenzeichner','Womit zeichnet ihr den Weg in Tinte ein?']]}
 };
-// Count newly assigned stations on either path. Retries never generate loot.
+// Rotate by the last appearance, including skipped puzzles. Keep the spare
+// item and replace a previously offered one if both were already used.
 function explore(s,n,number){
- const random=rnd(s.seed+number*7351);
- const bag=s.bag??=[];
  const phase=(number+2)%6;
- if((phase===4||phase===5)&&bag.length<2){
-  const options=Object.keys(gear).filter(k=>!bag.includes(k));
-  n.pickup=options[int(random,0,options.length-1)];
+ if(phase!==4&&phase!==5&&phase!==0)return;
+ const random=rnd(s.seed+number*7351),bag=s.bag??=[];
+ const history=s.visited.map(id=>s.nodes[id].challenge).filter(Boolean);
+ const items=history.map(c=>c.item);
+ const oldest=keys=>{
+  const last=Math.min(...keys.map(k=>items.lastIndexOf(k)));
+  const choices=keys.filter(k=>items.lastIndexOf(k)===last);
+  return choices[int(random,0,choices.length-1)];
+ };
+ if(phase){
+  if(bag.length===2){
+   if(phase===4)return;
+   const outside=Object.keys(gear).filter(k=>!bag.includes(k));
+   if(items.lastIndexOf(oldest(bag))<=items.lastIndexOf(oldest(outside)))return;
+   const recent=items.lastIndexOf(bag[0])>items.lastIndexOf(bag[1])?bag[0]:bag[1];
+   bag.splice(bag.indexOf(recent),1);
+   delete s.activeChallenge;
+  }
+  n.pickup=oldest(Object.keys(gear).filter(k=>!bag.includes(k)));
   bag.push(n.pickup);
+  return;
  }
- if(phase===0&&bag.length===2){
-  const item=bag[int(random,0,1)];
-  s.activeChallenge=n.id;
-  n.challenge={item,index:int(random,0,gear[item].tasks.length-1)};
- }
+ if(bag.length!==2)return;
+ const item=oldest(bag);
+ const previous=history.filter(c=>c.item===item).map(c=>c.index);
+ const indices=gear[item].tasks.map((_,i)=>i);
+ const last=Math.min(...indices.map(i=>previous.lastIndexOf(i)));
+ const options=indices.filter(i=>previous.lastIndexOf(i)===last);
+ s.activeChallenge=n.id;
+ n.challenge={item,index:options[int(random,0,options.length-1)]};
 }
 function challenge(s){
  const c=node(s).challenge;
@@ -306,7 +352,8 @@ function activeMs(s,now){
 // An old save has no timeline. Leave its earlier minutes unclassified.
 function baseActivity(s){
  const n=node(s);
- return n.wall||s.attempts.some(a=>a.id===n.id)?'review':'math';
+ if(n.wall||exploredEnds(s).has(n.id))return 'review';
+ return s.attempts.some(a=>a.id===n.id)?'retry':'math';
 }
 function activity(s,kind=baseActivity(s),now=Date.now()){
  if(s.endedAt!==null)return;
@@ -319,7 +366,7 @@ function activity(s,kind=baseActivity(s),now=Date.now()){
 }
 function timeline(s,now){
  const active=activeMs(s,now),pause=(s.pausedMs||0)+pausedFor(s,now);
- const times={math:0,review:0,book:0,help:0,menu:0,unknown:0,...s.clock?.totals};
+ const times={math:0,retry:0,review:0,book:0,help:0,menu:0,unknown:0,...s.clock?.totals};
  if(s.clock)times[s.clock.kind]+=Math.max(0,active-s.clock.at);
  else times.unknown=active;
  return {times,active,pause,total:active+pause};
@@ -398,10 +445,27 @@ function practiceRound(previous,seed,now=Date.now(),again=false){
  return s;
 }
 
+// Within a reward tier prefer the same number of digits, carries or borrows.
+function taskShape(t){
+ const [x,y]=t.q.match(/\d+/g).map(Number);
+ const digits=n=>String(n).length;
+ if(t.type==='add'||t.type==='sub'){
+  const carry=k=>t.type==='add'?x%k+y%k>=k:x%k<y%k;
+  return [digits(Math.max(x,y)),digits(Math.min(x,y)),+carry(10),+carry(100)];
+ }
+ if(t.type==='pow')return [y,digits(t.answer)];
+ return [digits(x),digits(y),digits(t.answer)];
+}
+function partnerDistance(a,b){
+ const shape=taskShape(a);
+ return Math.abs(rewardLevel(a)-rewardLevel(b))*100+
+  Number(a.answer===b.answer)*20+
+  taskShape(b).reduce((d,v,i)=>d+Math.abs(v-shape[i])*(i<2?3:1),0);
+}
 function freshTask(s,dest,type,level,options,r,partner=false,sample=null){
  const recent=[];
  if(partner)recent.push(dest.task);
- for(let i=s.visited.length-1;i>=0&&recent.length<10;i--){
+ for(let i=s.visited.length-1;i>=0&&recent.length<(partner?11:10);i--){
   const n=s.nodes[s.visited[i]];
   if(!n.task||n===dest)continue;
   if(n.partner)recent.push(n.partner);
@@ -412,7 +476,8 @@ function freshTask(s,dest,type,level,options,r,partner=false,sample=null){
  const current=node(s);
  if(current.task?.q)blocked.add(questionKey(current.task));
  if(current.partner?.q)blocked.add(questionKey(current.partner));
- let fallback;
+ let fallback,bestDistance=Infinity;
+ const alternatives=new Map();
  if(sample)blocked.add(questionKey(sample));
  function accept(t){
   if(blocked.has(questionKey(t)))return false;
@@ -421,20 +486,40 @@ function freshTask(s,dest,type,level,options,r,partner=false,sample=null){
    const sameBase=type!=='pow'||t.q.split('^')[0]===sample.q.split('^')[0];
    if(!like||!sameBase){fallback??=t;return false;}
   }
-  if(partner&&t.answer===dest.task.answer){fallback??=t;return false;}
+  if(partner){
+   const distance=partnerDistance(dest.task,t);
+   if(distance===0)return true;
+   if(distance<bestDistance){fallback=t;bestDistance=distance;}
+   alternatives.set(questionKey(t),t);
+   return false;
+  }
   return true;
  }
- for(let i=0;i<32;i++){
+ for(let i=0;i<(partner?80:32);i++){
   const t=task(type,level,options,r);
   if(accept(t))return t;
  }
- if(sample&&fallback)return fallback;
+ if((sample&&fallback)||bestDistance<20)return fallback;
  // Sweep the range deterministically. Each generator has more distinct
  // problems than blocked slots, including rounds with only powers.
  for(let i=0;i<256;i++){
   let draw=0;
   const t=task(type,level,options,()=>((draw++%2?Math.floor(i/16):i%16)+.5)/16,true);
   if(accept(t))return t;
+ }
+ // Tiny pools (especially powers) can run out of partners for the first
+ // question. Before showing either part, look for a fresh pair in one tier.
+ if(partner&&bestDistance>=100&&!s.practice){
+  const previous=new Set(recent.slice(1,11).map(questionKey));
+  const byTier=new Map();
+  for(const candidate of alternatives.values()){
+   const tier=rewardLevel(candidate),first=byTier.get(tier);
+   if(first&&first.answer!==candidate.answer){
+    dest.task=first;
+    return candidate;
+   }
+   if(!previous.has(questionKey(candidate)))byTier.set(tier,candidate);
+  }
  }
  if(fallback)return fallback;
  throw Error('Im gewählten Bereich fehlt eine neue Aufgabe.');
@@ -910,18 +995,27 @@ function possibleCause(a){
  }
  return hint('Ursache unklar','Rechne noch einmal in kleinen Schritten.');
 }
+// One entry per station and task part, even after a takeover or a return.
+// Keep each attempt in the journal. Only report the latest correction status.
 function errorList(attempts){
- const errors=[],later=new Map();
- for(let i=attempts.length-1;i>=0;i--){
-  const a=attempts[i],key=attemptKey(a);
-  if(isCorrect(a))later.set(key,a);
-  else{
-   const next=later.get(key);
-   const status=!next?'Offen':next.helped?'Mit Joker verbessert':next.player!==a.player?'Im Team verbessert':'Selbst verbessert';
-   errors.push({number:i+1,player:a.player,task:a.task,value:a.value,expected:a.expected,status,...possibleCause(a)});
+ const groups=new Map();
+ for(const [i,a] of attempts.entries()){
+  const key=attemptKey(a);
+  if(!groups.has(key))groups.set(key,{task:a.task,expected:a.expected,history:[],hints:[]});
+  const group=groups.get(key);
+  group.history.push({number:i+1,value:a.value,player:a.player});
+  if(!isCorrect(a)){
+   group.player??=a.player;
+   group.number??=i+1;
+   group.status='Offen';
+   group.lastWrong=a.player;
+   const hint=possibleCause(a);
+   if(!group.hints.some(h=>h.label===hint.label&&h.tip===hint.tip))group.hints.push(hint);
+  }else if(group.status==='Offen'){
+   group.status=a.helped?'Mit Joker verbessert':a.player!==group.lastWrong?'Im Team verbessert':'Selbst verbessert';
   }
  }
- return errors.reverse();
+ return [...groups.values()].filter(g=>g.number).sort((a,b)=>a.number-b.number);
 }
 
 // Compare only like-for-like first answers. A long answer is not an error.
@@ -964,6 +1058,8 @@ function stats(s){
  const records=[...tasks.values()];
  const corrections=records.filter(t=>t.solved&&t.first!==t.solved);
  const {badges,bests,speeds}=badgesFor(s,corrections);
+ if(adventures.length>=3)badges.push({kind:'puzzles',player:s.config.players===1?0:null,
+  reason:adventures.length+' verschiedene Zwischenstationen gelöst.'});
  const firsts=records.map(t=>t.first);
  const firstByPlayer=player=>firsts.filter(a=>a.player===player);
  const helpers=s.helps.map(h=>{

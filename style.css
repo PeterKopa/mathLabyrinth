@@ -262,3 +262,6 @@
  .puzzle .choices{grid-area:auto;flex-wrap:wrap}
  .puzzle .choices button{flex:1}
 }
+
+.mistakes .attempt-trail{font-size:1.06rem;font-weight:700;color:var(--forest);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.answer-row .primary{white-space:normal;line-height:1.2}

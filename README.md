@@ -18,10 +18,10 @@ Alternativ statisch hosten, z. B. lokal mit `python3 -m http.server 8000` im Rep
 
 ## Spiel
 
-- Das Ergebnisfeld ist sofort bereit, auch nach einem Schritt zurück oder einer Übernahme. Bei Teamaufgaben startet ihr im ersten Feld.
+- Das Ergebnisfeld ist sofort bereit, auch nach einem Schritt zurück oder einer Übernahme. Bei Teamaufgaben startet ihr im ersten Feld. Beim Zurückgehen stehen die letzten Eingaben einschließlich Rest schon in den Feldern. Mit „Antwort beibehalten“ oder „Antworten beibehalten“ schickt ihr sie noch einmal ab. Ihr könnt sie auch direkt ändern. Die Schaltfläche verrät weder die Lösung noch die Richtung. Jede Abgabe steht weiterhin im Rechentagebuch.
 - Neue Rechnungen wiederholen keine der letzten zehn neu gestellten Aufgaben. Beide Teile einer Teamaufgabe zählen einzeln. Bei Plus und Mal zählen auch vertauschte Zahlen als Wiederholung. Beim Zurückgehen bleibt die alte Aufgabe erhalten.
 - Wählt ein Labyrinth aus. Neben dem Nebellabyrinth gibt es Dschungel, Pyramide und Zauberwald. Alle Bilder liegen lokal im Spiel.
-- Bei zwei Spielern ist jede fünfte neue Station eine **Teamaufgabe**. Ihr könnt auch jede dritte oder achte wählen oder sie ausschalten. Jeder rechnet einen Teil, dann drückt ihr **Gemeinsam abgeben**. Ihr könnt mit demselben Joker beide Rechenhilfen öffnen. Das Wegbuch zeigt beide Rechnungen.
+- Bei zwei Spielern ist jede fünfte neue Station eine **Teamaufgabe**. Ihr könnt auch jede dritte oder achte wählen oder sie ausschalten. Beide Teile verwenden dieselbe Rechenart. Das Spiel sucht Aufgaben derselben Schwierigkeitsstufe und bevorzugt ähnliche Stellenzahlen und Überträge. Sind durch die letzten zehn Aufgaben nur wenige Rechnungen übrig, nimmt es das ähnlichste verfügbare Paar. Jeder rechnet einen Teil, dann drückt ihr **Gemeinsam abgeben**. Ihr könnt mit demselben Joker beide Rechenhilfen öffnen. Das Wegbuch zeigt beide Rechnungen.
 
 - Die Spielanleitung auf der Startseite und während der Runde enthält Beispiele für Aufgaben und Rechenwege.
 - Bei zwei Spielern gibt es im dritten Schritt einen **Regler für die Aufgabenverteilung**. Standardmäßig wechselt ihr euch ab (50/50). Bei 75/25 erhält Spieler 1 drei von vier neuen Einzelaufgaben. Die Anteile lassen sich von 0 bis 100 % einstellen und werden mit der Konfiguration gespeichert.
@@ -43,13 +43,15 @@ Alternativ statisch hosten, z. B. lokal mit `python3 -m http.server 8000` im Rep
 
 In jeder der vier Welten gibt es 24 Orte. Ihr seht jeden Ort einmal, bevor sich die Namen wiederholen. Auf dem Rückweg bleibt die Station dieselbe.
 
-Ihr sammelt automatisch bis zu zwei Gegenstände. Am vierten neuen Aufgabenort und danach alle sechs neuen Orte könnt ihr aus Seil, Schlüssel, Laterne oder Kompass das passende Werkzeug wählen. Probiert es erneut oder rechnet direkt weiter. Auch auf einem Nebenweg gibt es Rätsel. Jede gelöste Zwischenstation bringt einmalig einen Stern und füllt höchstens einen freien Jokerplatz auf. Bei null eingestellten Jokern bleibt es beim Stern. In der Schatzkammer und im Bericht seht ihr alle gelösten Rätsel. Sie zählen getrennt von den Rechenaufgaben. Die Zeit dafür gehört zur Antwortzeit der aktuellen Aufgabe.
+Es gibt zehn Gegenstände mit jeweils vier Rätseln. Zu Seil, Schlüssel, Laterne und Kompass kommen Leiter, Eimer, Lupe, Schaufel, Kanu und Feder. In euren Rucksack passen zwei Dinge. Das Spiel wählt bevorzugt Gegenstände und Fragen, die noch nicht oder am längsten nicht vorkamen. Bei vollem Rucksack kann nach einem übersprungenen Rätsel ein Werkzeug wechseln.
+
+Am vierten neuen Aufgabenort und danach alle sechs neuen Orte könnt ihr das passende Werkzeug wählen. Probiert es erneut oder rechnet direkt weiter. Auch auf einem Nebenweg gibt es Rätsel. Jede gelöste Zwischenstation bringt einmalig einen Stern und füllt höchstens einen freien Jokerplatz auf. Bei null eingestellten Jokern bleibt es beim Stern. In der Schatzkammer und im Bericht seht ihr alle gelösten Rätsel. Sie zählen getrennt von den Rechenaufgaben. Die Zeit dafür gehört zur Antwortzeit der aktuellen Aufgabe.
 
 ### Auswertung und Trainingsrunde
 
 Vier aufklappbare Bereiche zeigen eure **Schatzkammer**, die **Spielstatistik**, die **Fehleranalyse** und das **Rechentagebuch**. Ihr könnt sofort noch einmal spielen, mit neuen Einstellungen starten oder Fehler trainieren. Wenn ihr den Bericht behalten möchtet, kopiert oder speichert ihn vor dem Start der neuen Runde.
 
-- Die Fehleranalyse nennt erst nach dem Spiel mögliche Erklärungen für falsche Antworten. Sie erkennt unter anderem verwechselte Zeichen, Zahlendreher, fehlende Überträge, Abweichungen von eins bis fünf und Fehler bei Potenzen oder Klammern. Mehrere Rechenwege können zum selben Ergebnis führen. Die Hinweise sind Vermutungen und beeinflussen keine Belohnung.
+- Die Fehleranalyse zeigt den Antwortverlauf pro Station und Teilaufgabe in einem Eintrag. Gleiche Hinweise erscheinen einmal. Alle Versuche stehen weiterhin im Rechentagebuch. Sie nennt erst nach dem Spiel mögliche Erklärungen für falsche Antworten. Sie erkennt unter anderem verwechselte Zeichen, Zahlendreher, fehlende Überträge, Abweichungen von eins bis fünf und Fehler bei Potenzen oder Klammern. Mehrere Rechenwege können zum selben Ergebnis führen. Die Hinweise sind Vermutungen und beeinflussen keine Belohnung.
 - Unter **Spielstatistik → Hier hast du länger nachgedacht** stehen richtige Einzelaufgaben ab zehn Sekunden und dem 1,5-Fachen des persönlichen Medians. Pro Person und Rechenart zählen mindestens drei richtige Erstversuche ohne Joker. Die Zeiten schließen Lesen, Rätsel und Menüs ein.
 - „Fehler trainieren“ verwendet neue Aufgaben derselben Rechenart mit möglichst ähnlicher Schwierigkeit. Die Klassenstufe, die Zahlenbereiche, die Dauer und die Teamregeln bleiben erhalten. Auch korrigierte Fehler und Aufgaben mit Joker zählen. Ohne passende Aufgabe bleibt die Schaltfläche inaktiv.
 - Von 20 neuen Stationen üben 12 solche Aufgaben (60 %), 5 orientieren sich an längeren Rechnungen (25 %) und 3 an bereits gelösten Aufgaben (15 %). Eine Teamstation zählt einmal. Fehlt eine Gruppe, teilen sich die übrigen ihren Anteil im gleichen Verhältnis. Für längere Rechnungen zählen richtige Einzelaufgaben ohne Hilfe ab dem 1,5-Fachen des Zeitmedians derselben Rechenart. Im Training gilt dieser Mix anstelle der normalen Gewichtung.
@@ -87,6 +89,7 @@ Eine Division ohne Rest ist so schwer wie ihre passende Malaufgabe. Mit Rest ste
 - **Blitzrechner** gibt es für fünf kleine Malaufgaben beim ersten Versuch ohne Joker in zusammen unter 20 Sekunden. Es zählen die eigenen Einzelaufgaben. Andere Rechenarten dürfen dazwischenliegen. Von allen passenden Fünfergruppen zählt die schnellste pro Person. Die Statistik zeigt ihre Zeit und Aufgabennummern auch ohne Abzeichen.
 - **Rechenserie** – Jede Person erhält das höchste erreichte Abzeichen. Ab 10 richtigen Aufgaben in Folge gibt es 🥉 Rechentalent, ab 20 🥈 Rechenprofi, ab 30 🥇 Rechenmeister und ab 50 💎 Mathelegende. Jeder Fehler beendet die eigene Serie. Eine richtige Korrektur zählt mit. Schon gelöste Aufgaben zählen beim Wiederholen kein zweites Mal. Die Auswertung zeigt auch kürzere Serien an.
 - **Potenzmeister** gibt es für drei Potenzaufgaben, die beim ersten Mal stimmen.
+- **Rätselprofi** bekommt ihr einmal pro Runde für drei gelöste Rätsel an verschiedenen Stationen.
 - **Teamhelden** gibt es, wenn beide Teile einer Teamaufgabe beim ersten Versuch stimmen.
 - **Jokersparer** gibt es, wenn ihr mit verfügbaren Jokern mindestens eine Aufgabe bearbeitet und ohne Jokerhilfe bis zum Ausgang oder Zeitende spielt.
 
@@ -107,7 +110,7 @@ Die Stufe beeinflusst nur die Länge der Sackgassen. Die Klassenstufe und der Au
 
 ### Zeit und Schwierigkeit
 
-Die Zeitübersicht ordnet jeden Abschnitt nur einmal zu. Eine neue Aufgabe zählt als Rechenzeit. An Mauern und an bereits bearbeiteten Stationen zählt die Zeit als Fehlersuche. Das Wegbuch, die Jokerfenster und andere Menüs haben eigene Zeiten. Aktive Spielzeit und Pausen ergeben zusammen die Gesamtdauer. Für frühere Spielstände kann Zeit ohne Aufteilung übrig bleiben.
+Die Zeitübersicht ordnet jeden Abschnitt nur einmal zu. Eine neue Aufgabe zählt als Rechenzeit. Die Zeit bei bereits beantworteten Aufgaben steht unter „Erneutes Rechnen und Prüfen“. Unter „Mauern und Rückwege“ zählt die Zeit an einer Mauer oder einem vollständig erkundeten, geschlossenen Weg. Zeiten aus älteren Spielständen, die schon zusammengefasst waren, lassen sich rückwirkend nicht trennen. Das Wegbuch, die Jokerfenster und andere Menüs haben eigene Zeiten. Aktive Spielzeit und Pausen ergeben zusammen die Gesamtdauer. Für frühere Spielstände kann Zeit ohne Aufteilung übrig bleiben.
 
 Die Antwortzeit pro Aufgabe umfasst weiterhin die Zeit von der Anzeige bis zur Abgabe einschließlich geöffneter Fenster und ohne Pausen. Sie ist eine eigene Messung. Neben dem Durchschnitt steht der Median der Erstversuche. Er ist der mittlere Wert der sortierten Zeiten, bei gerader Anzahl der Durchschnitt der beiden mittleren Werte.
 

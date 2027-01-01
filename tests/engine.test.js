@@ -1067,7 +1067,7 @@ function playUI(initial){
  const document={
   addEventListener(k,f){handlers[k]=f;},querySelector(){return button;},
   querySelectorAll(selector){return selector.startsWith('#answerForm input')?
-   Object.values(elements).filter(e=>/^(work|result)2?$/.test(e.id)):[];},
+   Object.values(elements).filter(e=>/^(result|remainder)2?$/.test(e.id)||selector.includes('textarea')&&/^work2?$/.test(e.id)):[];},
   getElementById(id){return elements[id]??={id,value:'',maxLength:2000,panel:{open:false},
    addEventListener(k,f){this[k]=f;},closest(){return this.panel;},focus(){document.activeElement=this;},
    setSelectionRange(start,end){this.selected=this.value.slice(start,end);},
@@ -1078,7 +1078,7 @@ function playUI(initial){
   localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)}
  });
  render();
- return {elements,render,focused:()=>document.activeElement?.id,read:()=>JSON.parse(store.get(key)),report:()=>report,
+ return {elements,render,button,input:target=>handlers.input({target}),focused:()=>document.activeElement?.id,read:()=>JSON.parse(store.get(key)),report:()=>report,
   get:document.getElementById,click:(action,value)=>handlers.click({target:{closest:()=>({dataset:{action,value}})}}),
   submit:()=>handlers.submit({target:{id:'answerForm'},preventDefault(){}})};
 }
@@ -1372,7 +1372,7 @@ test('active clock partitions book, help, pause, review, menu and reload without
  E.finish(s,'manual',31000);
  const {timeline,errors}=E.stats(s);
  assert.deepEqual(timeline,{active:21000,total:31000,pause:10000,
-  times:{math:7000,review:7000,book:4000,help:2000,menu:1000,unknown:0}});
+  times:{math:7000,retry:4000,review:3000,book:4000,help:2000,menu:1000,unknown:0}});
  assert.equal(errors[0].status,'Selbst verbessert');
  const ui=playUI(s);ui.click('copy');
  assert.match(ui.report(),/Gesamtdauer: 0:31/);
@@ -1571,4 +1571,118 @@ test('backpack and choice never indicate the previous result, survive reload and
  ui.click('finish');ui.click('copy');
  assert.match(ui.report(),/Gelöste Rätsel/);
  assert.equal(E.stats(ui.read()).adventures.length,1);
+});
+
+test('revisiting shows the last answer including zero without revealing the verdict',()=>{
+ for(const right of [true,false]){
+  const start=Date.now()-4000;
+  const s=E.create(cfg({players:1,deadEndLength:0}),11,start);
+  Object.assign(E.node(s).task,{type:'sub',q:right?'14 − 14':'14 − 12',answer:right?0:2});
+  E.answer(s,0,0,'',start+1000);
+  E.back(s,1,start+2000);
+  const ui=playUI(s);
+  assert.match(ui.elements.app.innerHTML,/id="result" value="0"/);
+  assert.match(ui.elements.app.innerHTML,/Antwort beibehalten/);
+  assert.doesNotMatch(ui.elements.app.innerHTML,/checkRoute|Um 2 zu niedrig/);
+  const input=ui.get('result');
+  input.defaultValue='0';input.value='2';ui.input(input);
+  assert.equal(ui.button.textContent,'Nebel lichten');
+  input.value='0';ui.input(input);
+  assert.equal(ui.button.textContent,'Antwort beibehalten');
+  ui.submit();
+  assert.equal(E.node(ui.read()).id,s.edges[0].to);
+  assert.equal(ui.read().attempts.length,2);
+ }
+});
+
+test('team retry prefills both last answers and remainders independently',()=>{
+ const start=Date.now()-7000;
+ const s=E.create(cfg({grade:4,weights:mix({div:100}),divRest:'with',teamEvery:3,deadEndLength:0}),45,start);
+ for(let i=1;i<=2;i++){
+  const n=E.node(s);
+  E.answer(s,n.task.answer,s.assigned[n.id],'',start+i*1000,n.task.remainder);
+ }
+ pair(s,true,false,start+3000);E.back(s,1,start+4000);
+ const ui=playUI(s),html=ui.elements.app.innerHTML,n=E.node(s);
+ assert.match(html,/Antworten beibehalten/);
+ for(const [suffix,part,offset] of [['',n.task,0],['2',n.partner,1]]){
+  assert(html.includes('id="result'+suffix+'" value="'+(part.answer+offset)+'"'));
+  assert(html.includes('id="remainder'+suffix+'" value="'+part.remainder+'"'));
+  const result=ui.get('result'+suffix),rest=ui.get('remainder'+suffix);
+  result.value=result.defaultValue=String(part.answer+offset);
+  rest.value=rest.defaultValue=String(part.remainder);
+ }
+ const rest=ui.get('remainder2');
+ rest.value='0';ui.input(rest);
+ assert.equal(ui.button.textContent,'Gemeinsam abgeben');
+ rest.value=rest.defaultValue;ui.input(rest);
+ assert.equal(ui.button.textContent,'Antworten beibehalten');
+ ui.get('result2').value=String(n.partner.answer);
+ ui.submit();
+ assert.equal(E.node(ui.read()).id,n.yes);
+});
+
+test('team parts match difficulty across school grades, ranges and task types',()=>{
+ for(const grade of [3,4,5])for(const type of E.typesFor(grade)){
+  const s=E.create(cfg({grade,teamEvery:3,subDigits:3,weights:mix({[type]:100})}),103,0);
+  for(let i=1;i<=60;i++){
+   const n=E.node(s);
+   if(!n.partner){solve(s,true,35000*i);continue;}
+   assert.equal(E.rewardLevel(n.task),E.rewardLevel(n.partner),[grade,n.task.q,n.partner.q].join(' '));
+   assert.equal(n.task.kind,n.partner.kind);
+   assert.notEqual(n.task.q,n.partner.q);
+   pair(s,true,true,35000*i);
+  }
+ }
+});
+
+test('one entry per task tracks each answer and deduplicates identical clues',()=>{
+ const s=E.create(cfg({players:1,deadEndLength:0,weights:mix({add:100})}),16,0);
+ Object.assign(E.node(s).task,{q:'37 + 18',answer:55});
+ for(const v of [56,45,55]){
+  E.answer(s,v,0,'',s.taskSince+1000);
+  if(v!==55)E.back(s,1,s.taskSince+500);
+ }
+ Object.assign(E.node(s).task,{type:'div',q:'28 : 4',answer:7});
+ for(const v of [6,6,7]){
+  if(v===7)E.help(s,'math',s.taskSince+100);
+  E.answer(s,v,0,'',s.taskSince+1000);
+  if(v!==7)E.back(s,1,s.taskSince+500);
+ }
+ E.finish(s,'manual',10000);
+ const st=E.stats(s);
+ assert.equal(st.errors.length,2);assert.equal(st.attempts,6);
+ assert.deepEqual(st.errors.map(e=>e.hints.length),[2,1]);
+ assert.deepEqual(st.errors.map(e=>e.status),['Selbst verbessert','Mit Joker verbessert']);
+ const ui=playUI(s);ui.click('copy');
+ for(const text of ['56 → 45 → 55','6 → 6 → 7','Erneutes Rechnen und Prüfen','Mauern und Rückwege']){
+  assert(ui.elements.app.innerHTML.includes(text));assert(ui.report().includes(text));
+ }
+ assert.equal((ui.report().match(/Um eins daneben/g)||[]).length,2);
+});
+
+test('all ten tools and forty puzzles rotate even with skipped stops, no duplicate puzzle badge',()=>{
+ assert.equal(Object.keys(E.gear).length,10);
+ for(const skip of [true,false]){
+  const s=E.create(cfg({players:1}),217,0),items=[],puzzles=[];
+  for(let i=1;i<=240;i++){
+   const task=E.challenge(s);
+   if(task){
+    const c=E.node(s).challenge;
+    assert(s.bag.includes(c.item));
+    assert(!items.slice(-9).includes(c.item));
+    items.push(c.item);puzzles.push(task[1]);
+    if(!skip){
+     assert.equal(E.useGear(s,c.item),true);
+     assert.equal(E.useGear(s,c.item),null);
+    }
+    if(items.length===2)assert(!E.stats(s).badges.some(b=>b.kind==='puzzles'));
+    if(items.length===3)assert.equal(E.stats(s).badges.some(b=>b.kind==='puzzles'),!skip);
+   }
+   solve(s,true,i*1000);
+  }
+  assert.equal(new Set(puzzles).size,40);
+  assert.equal(E.stats(s).badges.filter(b=>b.kind==='puzzles').length,skip?0:1);
+  assert.equal(E.stats(s).adventures.length,skip?0:40);
+ }
 });

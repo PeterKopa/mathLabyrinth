@@ -1,5 +1,5 @@
 (function(){'use strict';
-const VERSION='0.5.0';
+const VERSION='0.6.0';
 const E=window.MazeEngine, app=document.getElementById('app'),modal=document.getElementById('modal'),modalContent=document.getElementById('modalContent'),modalTitle=document.getElementById('modal-title'),header=document.getElementById('headerStatus');
 const STORAGE='mathLabyrinth.session.v1',CFG='mathLabyrinth.config.v1';
 const ICONS=['🐼','🧙','🐉','🦊','🛡️','🦌','⛄','🧭','🐧','🦉'];
@@ -137,7 +137,7 @@ function guide(){
   <p>Ihr wacht im Morgennebel auf. Findet zusammen den Ausgang! Zu zweit teilt ihr die Aufgaben mit dem Regler auf. Bei 50 % wechselt ihr euch ab. Beide können jederzeit übernehmen.</p>
   <h3>1 · Löst eine Aufgabe</h3>
   <p>Tragt das Ergebnis ein und drückt „Nebel lichten“. Ihr seht einen Weg, aber keine Bewertung. Beispielaufgaben sind 6 × 9 = 54, 72 : 8 = 9 und ${grade===5?'2³ = 2 × 2 × 2 = 8':'83 − 47 = 36'}.</p>
-  <p>🗝️ Beim Teamschlüssel rechnet jeder einen Teil. Gebt beide Antworten zusammen ab. Ein Joker hilft bei beiden Teilen.</p>
+  <p>🗝️ Beim Teamschlüssel rechnet jeder einen Teil. Beide Teile sind möglichst gleich schwer. Gebt beide Antworten zusammen ab. Ein Joker hilft bei beiden Teilen.</p>
   <h3>2 · Zeigt euren Rechenweg</h3>
   <div class="help-box">${grade===3?'Beispiel für 38 + 25<pre>38 + 20 = 58\n58 + 5 = 63</pre>':'Beispiel für 24 × 13<pre>24 × 10 = 240\n24 × 3 = 72\n240 + 72 = 312</pre>'}</div>
   <p>Für den Weg zählt nur eure Antwort. Ihr könnt wie im Heft untereinander rechnen oder eine Rechnung pro Zeile schreiben. Mit „Karo“ schaltet ihr die Kästchen ein oder aus. A− und A+ ändern die Größe von Schrift und Kästchen. Hinweise zum Rechenweg bekommt ihr erst am Ende.</p>
@@ -190,10 +190,10 @@ Probe: 52 · 3 + 2 = 158</pre></details>`}
 = 64</pre><p>Für 2⁵ könnt ihr auch 2^5 oder „2 hoch 5“ schreiben.</p></details>`:''}
   <p>Bei neuen Aufgaben bleiben die letzten zehn Rechnungen außen vor. Auch 4 × 8 und 8 × 4 zählen dabei als dieselbe Aufgabe.</p>
   <h3>3 · Findet den Weg zurück</h3>
-  <p>Wie viele Aufgaben nach einem falschen Abzweig bis zur Mauer kommen, hängt von eurer gewählten Stufe ab. Erst an der Mauer erinnert euch das Spiel ans Nachprüfen. Tippt im Wegbuch auf einen Ort auf der Karte, um die Rechnung zu sehen. Auch mehrere Schritte zurück sind kostenlos.</p>
+  <p>Wie viele Aufgaben nach einem falschen Abzweig bis zur Mauer kommen, hängt von eurer gewählten Stufe ab. Erst an der Mauer erinnert euch das Spiel ans Nachprüfen. Tippt im Wegbuch auf einen Ort auf der Karte, um die Rechnung zu sehen. Auch mehrere Schritte zurück sind kostenlos. Eure letzte Antwort steht noch im Feld. Ändert sie oder bestätigt sie mit „Antwort beibehalten“. Das klappt auch zu zweit.</p>
   <p>💎 Ein gemeinsamer Joker zeigt euch beim Rechnen die Schritte. An einer Mauer zeigt er, wo ihr falsch abgebogen seid. Ihr könnt jede Hilfe kopieren und kostenlos wieder öffnen. Übernehmt die Schritte ins Rechenblatt oder hängt sie an eure Notizen an. Füllt die Fragezeichen selbst aus.</p>
   <h3>🎒 Euer Rucksack</h3>
-  <p>Ihr sammelt unterwegs Dinge ein. Am vierten neuen Ort und danach alle sechs neuen Orte wartet ein kleines Rätsel. Tippt auf den passenden Gegenstand oder rechnet einfach weiter. Ihr dürft es mehrmals versuchen. Für jedes gelöste Rätsel bekommt ihr einen Stern und füllt einen leeren Jokerplatz auf, falls einer frei ist.</p>
+  <p>Ihr sammelt bis zu zwei von zehn Gegenständen ein. Ist euer Rucksack voll, kann ein Gegenstand für das nächste Rätsel wechseln. Am vierten neuen Ort und danach alle sechs neuen Orte wartet ein kleines Rätsel. Tippt auf den passenden Gegenstand oder rechnet einfach weiter. Ihr dürft es mehrmals versuchen. Für jedes gelöste Rätsel bekommt ihr einen Stern und füllt einen leeren Jokerplatz auf, falls einer frei ist.</p>
   <h3>4 · Öffnet den Ausgang</h3>
   <p>Die Uhr läuft auch im Wegbuch und in Menüs weiter. Kurz vor Schluss öffnet eine richtige neue Aufgabe auf dem Hauptweg den Ausgang. Bei 0:00 dürft ihr die aktuelle Aufgabe in Ruhe fertig rechnen. Die Antwort zählt noch. Mit „Pause“ stoppt ihr die Uhr für bis zu fünf Minuten. Danach läuft sie von selbst weiter.</p>
   <h3>5 · Entdeckt eure Schätze</h3>
@@ -202,6 +202,7 @@ Probe: 52 · 3 + 2 = 158</pre></details>`}
   <p>🥇 Gold gibt es im ersten Versuch, 🥈 Silber im zweiten. Mit Joker oder ab dem dritten Versuch gibt es 🥉 Bronze. Die Medaillen seht ihr am Ende, auch nach Ablauf der Uhr.</p>
   <details><summary>Wie bekomme ich Abzeichen?</summary>
   <ul><li>🔎 Fehlerdetektiv – Verbessere deinen eigenen Fehler ohne Joker.</li>
+  <li>🧩 Rätselprofi – Löst an drei verschiedenen Orten ein Rätsel.</li>
   <li>🕵️ Spürnase – Verbessere drei eigene Fehler ohne Joker.</li>
   <li>🌱 Trainingsstar – Löse im Training drei ähnliche Fehler- oder Jokeraufgaben gleich allein richtig.</li>
   <li>⚡ Blitzrechner – Löse fünf kleine Malaufgaben einzeln beim ersten Mal ohne Joker in zusammen unter 20 Sekunden. Eure schnellste Fünfergruppe zählt.</li>
@@ -271,6 +272,7 @@ function activePlayer(){
 function taskFields(t,p,suffix='',team=false){
  const n=E.node(state);
  const prev=state.attempts.slice().reverse().find(a=>a.id===n.id&&(!team||a.player===p));
+ const [value='',rest='']=prev?String(prev.value).split(' Rest '):[];
  const name='Spieler '+(p+1);
  const work=`<div class="work-area">
   <div class="row between work-tools"><label for="work${suffix}">Rechenweg (freiwillig)</label>
@@ -281,22 +283,40 @@ function taskFields(t,p,suffix='',team=false){
  return `<div class="row between"><div class="active-player"><span>${esc(state.config.avatars[p])}</span> ${name}${team?'':' ist dran'}</div>
    ${!team&&state.config.players===2?`<button type="button" class="quiet" data-action="takeover">Spieler ${2-p} übernimmt</button>`:''}</div>
   <div class="formula" aria-label="${esc(t.q)}">${formatQ(t.q)}</div>
-  ${prev?`<div class="muted">Bisherige Antwort: ${prev.value}</div>`:''}
+  ${prev?`<div class="muted">Bisherige Antwort: ${esc(prev.value)}</div>`:''}
   ${t.work&&!team?work:`<details ${prev?.work?'open':''}><summary>Rechenweg notieren</summary>${work}</details>`}
-  <div class="answer-row${t.remainder!==undefined?' with-rest':''}"><input id="result${suffix}" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]+" aria-label="Ergebnis${team?' '+name:''}" placeholder="Ergebnis" required>
-  ${t.remainder!==undefined?`<input id="remainder${suffix}" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]+" aria-label="Rest${team?' '+name:''}" placeholder="Rest" required>`:''}
-  ${team?'':'<button type="submit" class="primary">Nebel lichten</button>'}</div>`;
+  <div class="answer-row${t.remainder!==undefined?' with-rest':''}"><input id="result${suffix}" value="${esc(value)}" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]+" aria-label="Ergebnis${team?' '+name:''}" placeholder="Ergebnis" required>
+  ${t.remainder!==undefined?`<input id="remainder${suffix}" value="${esc(rest)}" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]+" aria-label="Rest${team?' '+name:''}" placeholder="Rest" required>`:''}
+  ${team?'':submitButton(n)}</div>`;
+}
+function submitLabel(team,unchanged){
+ if(unchanged)return team?'Antworten beibehalten':'Antwort beibehalten';
+ return team?'Gemeinsam abgeben':'Nebel lichten';
+}
+function submitButton(n){
+ const replay=state.attempts.some(a=>a.id===n.id);
+ return `<button type="submit" class="primary">${submitLabel(!!n.partner,replay)}</button>`;
+}
+function updateSubmit(){
+ if(mode!=='play'||state.finalTaskId)return;
+ const n=E.node(state);
+ if(!state.attempts.some(a=>a.id===n.id))return;
+ const fields=document.querySelectorAll('#answerForm input');
+ const unchanged=Array.from(fields).every(input=>input.value===input.defaultValue);
+ document.querySelector('#answerForm button[type=submit]').textContent=submitLabel(!!n.partner,unchanged);
 }
 function currentTask(){
  const n=E.node(state);
  return `<form class="task-panel" id="answerForm">
   ${n.partner?`<strong>🗝️ Teamschlüssel · Löst beide Teile gemeinsam</strong>
     <div class="team-pair"><section>${taskFields(n.task,0,'',true)}</section><section>${taskFields(n.partner,1,'2',true)}</section></div>
-    <button type="submit" class="primary">Gemeinsam abgeben</button>`:taskFields(n.task,activePlayer())}
+    ${submitButton(n)}`:taskFields(n.task,activePlayer())}
   <p class="notice" id="answerError" role="alert"></p></form>`;
 }
 function focusResult(){
- document.getElementById('result')?.focus?.();
+ const result=document.getElementById('result');
+ result?.focus?.();
+ if(result?.value&&result.value===result.defaultValue)result.select?.();
 }
 function switchPlayer(){
  takeover=!takeover;
@@ -342,10 +362,10 @@ function chooseGear(key){
 }
 function game(){
  const n=E.node(state),known=E.knownWall(state),closed=!n.wall&&E.exploredEnds(state).has(n.id);
- const revisiting=!state.lastDirection&&state.attempts.some(a=>a.id===n.id);
+ const revisiting=state.attempts.some(a=>a.id===n.id);
  const direction=state.lastDirection==='geradeaus'?'Der Weg führt geradeaus. ':state.lastDirection?`Der Weg führt nach ${state.lastDirection}. `:'';
  let narration=state.path.length===1&&!E.WORLDS[state.config.world]?.places?'Überall liegt Morgennebel. Eine Rechnung weist euch den Weg.':direction+(n.caption??E.WORLDS[state.config.world]?.story?.[n.art]??DESC[n.art]);
- if(revisiting)narration='Ihr könnt die Aufgabe neu rechnen oder weiter zurückgehen.';
+ if(revisiting)narration='Prüft eure Eingabe. Ihr könnt sie ändern, beibehalten oder weiter zurückgehen.';
  if(n.wall)narration=direction+(known?'Diese Mauer kennt ihr schon.':'Vor euch steht eine Mauer. Wohin möchtet ihr zurückgehen?');
  if(closed)narration='Ihr habt beide Wege von hier bis zu einer Mauer erkundet. Geht weiter zurück.';
  if(state.foundNow)narration='💎 Ihr habt einen Joker gefunden! '+narration;
@@ -658,7 +678,10 @@ function reportText(){
  }
  lines.push('','## Fehleranalyse',errorNote);
  if(!st.errors.length)lines.push('Keine falschen Antworten.');
- for(const e of st.errors)lines.push('- Nr. '+e.number+' · '+person(e.player)+' · '+e.task+' = '+e.expected+' · Eingabe '+e.value+' · '+e.status+' · '+e.label+' · '+e.tip);
+ for(const e of st.errors){
+  lines.push('- '+errorHeading(e)+' · '+e.task+' = '+e.expected+' · '+errorHistory(e)+' · '+e.status);
+  for(const hint of e.hints)lines.push('  - '+hint.label+' · '+hint.tip);
+ }
  lines.push('','## Rechnungen','| Nr. | Spieler | Rechnung | Antwort | Lösung | Ergebnis | Joker | Rechenweg | Zeit | Übernommen |','| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
  const written=[];
  for(const [i,a] of state.attempts.entries()){
@@ -677,7 +700,7 @@ const titles={mul:'Malprofi',div:'Teilprofi',add:'Plusprofi',sub:'Minusprofi',po
  mix:'Meister der Klammern',team:'Gemeinsam gelöst'};
 const badgeNames={
  sleuth:'🕵️ Spürnase',progress:'🌱 Trainingsstar',detective:'🔎 Fehlerdetektiv',speed:'⚡ Blitzrechner',series:'🔥 Rechenserie',
- powers:'🧠 Potenzmeister',team:'🤝 Teamhelden',saver:'💎 Jokersparer'
+ puzzles:'🧩 Rätselprofi',powers:'🧠 Potenzmeister',team:'🤝 Teamhelden',saver:'💎 Jokersparer'
 };
 const recipient=n=>n==null?'Team':person(n);
 function medalInfo(m){
@@ -731,7 +754,7 @@ function treasure(st){
 }
 function timeRows(st){
  const {times,active,pause}=st.timeline;
- const names={math:'Rechnen',review:'Fehlersuche und Rückwege',book:'Wegbuch',help:'Jokerhilfe',menu:'Sonstige Menüs',unknown:'Nicht zugeordnet'};
+ const names={math:'Neue Aufgaben',retry:'Erneutes Rechnen und Prüfen',review:'Mauern und Rückwege',book:'Wegbuch',help:'Jokerhilfe',menu:'Sonstige Menüs',unknown:'Nicht zugeordnet'};
  const keys=Object.keys(names).filter(k=>k!=='unknown'||times.unknown);
  // Spread rounding over the displayed seconds so the parts add up exactly.
  const whole=keys.map(k=>Math.floor(times[k]/1000));
@@ -744,20 +767,25 @@ function timeRows(st){
 function timePanel(st){
  return `<h3>Wofür ging die Zeit drauf?</h3>
   <dl class="time-list">${timeRows(st).map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
-  <p class="muted">Fehlersuche zählt an Mauern und an erneut besuchten Aufgaben. Offene Fenster zählen getrennt. Jede Sekunde zählt nur einmal.</p>`;
+  <p class="muted">Bei einer bekannten Aufgabe zählt die Zeit zum Prüfen und erneuten Rechnen. An Mauern und geschlossenen Wegen zählt sie zum Rückweg. Offene Fenster zählen getrennt. Jede Sekunde zählt nur einmal.</p>`;
 }
 const errorNote='Die Hinweise sind Vermutungen. Nur ihr wisst, wie ihr gerechnet habt.';
+function errorHeading(e){
+ return 'Nr. '+e.history.map(a=>a.number).join(', ')+(e.history.every(a=>a.player===e.player)?' · '+person(e.player):'');
+}
+function errorHistory(e){
+ const changed=e.history.some(a=>a.player!==e.player);
+ return e.history.map(a=>(changed?person(a.player)+' · ':'')+a.value).join(' → ');
+}
 function errorPanel(st){
  if(!st.errors.length)return `<p>${st.attempts?'Keine falsche Erstantwort. Alle Antworten waren richtig.':'Noch keine Antworten.'}</p>`;
- const counts=new Map();
- for(const e of st.errors)counts.set(e.label,(counts.get(e.label)||0)+1);
  return `<p>${errorNote}</p>
-  <div class="loot">${[...counts].map(([label,count])=>`<span>${count} × ${label}</span>`).join('')}</div>
-  <p>${st.corrected} korrigierte Erstantworten · ${st.returns} Rückkehrentscheidungen</p>
+  <p>${st.attempts-st.right} falsche Eingaben · ${st.corrected} korrigierte Erstantworten</p>
   <ul class="mistakes">${st.errors.map(e=>`<li>
-   <small>Nr. ${e.number} · ${esc(person(e.player))} · ${e.status}</small>
+   <small>${esc(errorHeading(e))} · ${e.status}</small>
    <strong>${formatQ(e.task)} = ${esc(e.expected)}</strong>
-   <p>Eingabe ${esc(e.value)} · ${e.label}</p><p>${esc(e.tip)}</p></li>`).join('')}</ul>`;
+   <p class="attempt-trail">${esc(errorHistory(e))}</p>
+   ${e.hints.map(h=>`<p><b>${esc(h.label)}</b> · ${esc(h.tip)}</p>`).join('')}</li>`).join('')}</ul>`;
 }
 function diary(){
  return `<button class="outline" data-action="history">🗺 Wegbuch ansehen</button>
@@ -788,7 +816,7 @@ function end(){
     <tbody>${st.per.map(p=>`<tr><td>${esc(person(p.player))}<br><small>Längste Serie: ${p.bestStreak}</small></td><td>${p.firstRight}/${p.first}</td><td>${p.right}/${p.total}</td></tr>`).join('')}</tbody></table></div>
    </div>
   </details>
-  <details class="result-block"><summary>🔎 Fehleranalyse <small>${st.errors.length} ${st.errors.length===1?'falsche Antwort':'falsche Antworten'}</small></summary>
+  <details class="result-block"><summary>🔎 Fehleranalyse <small>${st.errors.length} ${st.errors.length===1?'Aufgabe mit Fehler':'Aufgaben mit Fehlern'}</small></summary>
    <div class="stack">${errorPanel(st)}</div></details>
   <details class="result-block"><summary>📖 Rechentagebuch <small>${st.attempts} ${st.attempts===1?'Antwort':'Antworten'}</small></summary>
    <div class="stack">${diary()}</div></details>
@@ -869,6 +897,7 @@ function resumeGame(){
   const panel=field.closest('details');
   if(panel)panel.open=item.open;
  }
+ if(E.node(state).task&&!E.exploredEnds(state).has(E.node(state).id))updateSubmit();
 }
 function submit(e){
  if(mode!=='play'||e.target.id!=='answerForm')return;
@@ -891,6 +920,7 @@ async function copyReport(){let report=reportText();try{await navigator.clipboar
 function downloadReport(){let blob=new Blob([reportText()],{type:'text/markdown;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='mathLabyrinth-Bericht.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 document.addEventListener('submit',submit);
 document.addEventListener('input',e=>{
+ if(/^(?:result|remainder)2?$/.test(e.target.id))return updateSubmit();
  if(e.target.id==='work'||e.target.id==='work2'){
   e.target.rows=workRows(e.target.value);
   return;
@@ -930,7 +960,7 @@ document.addEventListener('click',e=>{let b=e.target.closest('button[data-action
   if(mode==='end'){config=setupConfig(state.config);start(a==='practice');}
   break;
  case 'new':home();break;}});
-if(mode==='play'&&(!state.clock||!['math','review'].includes(state.clock.kind)))track();
+if(mode==='play'&&(!state.clock||!['math','review','retry'].includes(state.clock.kind)))track();
 render();setInterval(tick,500);
 // HTTP(S) hosts may cache the app; opening index.html locally needs no service worker.
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});

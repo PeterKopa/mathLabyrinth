@@ -16,6 +16,14 @@ Ein eigenständiges, kooperatives Rechenabenteuer für die **3.–5. Klasse**, n
 
 Alternativ statisch hosten, z. B. lokal mit `python3 -m http.server 8000` im Repository-Verzeichnis. Über HTTPS oder localhost kann der Service Worker die Dateien offline verfügbar machen, sobald sie vollständig heruntergeladen wurden. Für das direkte Öffnen per `file://` ist kein Service Worker notwendig. Teams benötigt unabhängig davon weiterhin eine Internetverbindung.
 
+## Schnellstart für verschiedene Runden
+
+Öffnet in Schritt 3 **Rätsel, Schlussphase und Schwierigkeit**. Die Auswahl wird beim Start auf diesem Gerät gespeichert.
+
+- **Zwischenrätsel** sind freiwillig. Für eine reine Rechenrunde wählt **Aus – nur rechnen**. Dann bleibt auch der Rucksack ausgeblendet.
+- **Schlussphase** ist anfangs aus. Wählt bei Bedarf eine oder zwei Minuten für die Fehlersuche nach Ablauf der Spielzeit.
+- **Schwierigkeit** steigt wie bisher mit der Spielzeit. Bei **Passt sich an** schaut das Spiel zusätzlich je Rechenart auf bisherige Erstversuche der Gruppe in dieser Klasse. Nach drei richtigen Erstversuchen in Folge ohne Joker bevorzugt es anspruchsvollere Aufgaben. Bei zwei Fehlern oder Hilfen unter den letzten vier Erstversuchen bevorzugt es leichtere Aufgaben. Das gilt für neue Aufgaben auf dem Hauptweg, die ihr noch nicht gesehen habt. Der Aufgabenmix, eure Zahlenbereiche und die Klassenstufe bleiben erhalten. Im gezielten Training hat der Trainingsplan Vorrang.
+
 ## Spiel
 
 - Das Ergebnisfeld ist sofort bereit, auch nach einem Schritt zurück oder einer Übernahme. Bei Teamaufgaben startet ihr im ersten Feld. Beim Zurückgehen stehen die letzten Eingaben einschließlich Rest schon in den Feldern. Mit „Antwort beibehalten“ oder „Antworten beibehalten“ schickt ihr sie noch einmal ab. Ihr könnt sie auch direkt ändern. Die Schaltfläche verrät weder die Lösung noch die Richtung. Jede Abgabe steht weiterhin im Rechentagebuch.
@@ -45,14 +53,16 @@ In jeder der vier Welten gibt es 24 Orte. Ihr seht jeden Ort einmal, bevor sich 
 
 Es gibt zehn Gegenstände mit jeweils vier Rätseln. Zu Seil, Schlüssel, Laterne und Kompass kommen Leiter, Eimer, Lupe, Schaufel, Kanu und Feder. In euren Rucksack passen zwei Dinge. Das Spiel wählt bevorzugt Gegenstände und Fragen, die noch nicht oder am längsten nicht vorkamen. Bei vollem Rucksack kann nach einem übersprungenen Rätsel ein Werkzeug wechseln.
 
-Am vierten neuen Aufgabenort und danach alle sechs neuen Orte könnt ihr das passende Werkzeug wählen. Probiert es erneut oder rechnet direkt weiter. Auch auf einem Nebenweg gibt es Rätsel. Jede gelöste Zwischenstation bringt einmalig einen Stern und füllt höchstens einen freien Jokerplatz auf. Bei null eingestellten Jokern bleibt es beim Stern. In der Schatzkammer und im Bericht seht ihr alle gelösten Rätsel. Sie zählen getrennt von den Rechenaufgaben. Die Zeit dafür gehört zur Antwortzeit der aktuellen Aufgabe.
+Am vierten neuen Aufgabenort und danach alle sechs neuen Orte könnt ihr das passende Werkzeug wählen. Probiert es erneut oder rechnet direkt weiter. Auch auf einem Nebenweg gibt es Rätsel. Jede gelöste Zwischenstation bringt einmalig einen Stern und füllt höchstens einen freien Jokerplatz auf. Bei null eingestellten Jokern bleibt es beim Stern. Die Zeit vom Öffnen bis zum Schließen zählt zur Spielzeit. Sie erscheint separat unter **Rätsel** und wird von der Antwortzeit der Rechenaufgabe abgezogen.
+
+Die Schatzkammer und der Bericht zählen jedes angebotene Rätsel nur einmal. Unter **Geöffnet** seht ihr, wie viele davon ihr euch angesehen habt. Wer keinen Gegenstand auswählt, überspringt das Rätsel. **Versucht und offen** heißt, dass ihr mindestens einen Gegenstand ausprobiert habt und das Rätsel ungelöst blieb. Jeder falsche Griff zählt als Fehlversuch, auch wenn ihr das Rätsel danach löst. **Gelöst**, **Übersprungen** und **Versucht und offen** ergeben zusammen die Anzahl der Angebote. Ältere Spielstände enthalten keine Angaben zum Öffnen und zu Fehlversuchen.
 
 ### Auswertung und Trainingsrunde
 
 Vier aufklappbare Bereiche zeigen eure **Schatzkammer**, die **Spielstatistik**, die **Fehleranalyse** und das **Rechentagebuch**. Ihr könnt sofort noch einmal spielen, mit neuen Einstellungen starten oder Fehler trainieren. Wenn ihr den Bericht behalten möchtet, kopiert oder speichert ihn vor dem Start der neuen Runde.
 
 - Die Fehleranalyse zeigt den Antwortverlauf pro Station und Teilaufgabe in einem Eintrag. Gleiche Hinweise erscheinen einmal. Alle Versuche stehen weiterhin im Rechentagebuch. Sie nennt erst nach dem Spiel mögliche Erklärungen für falsche Antworten. Sie erkennt unter anderem verwechselte Zeichen, Zahlendreher, fehlende Überträge, Abweichungen von eins bis fünf und Fehler bei Potenzen oder Klammern. Mehrere Rechenwege können zum selben Ergebnis führen. Die Hinweise sind Vermutungen und beeinflussen keine Belohnung.
-- Unter **Spielstatistik → Hier hast du länger nachgedacht** stehen richtige Einzelaufgaben ab zehn Sekunden und dem 1,5-Fachen des persönlichen Medians. Pro Person und Rechenart zählen mindestens drei richtige Erstversuche ohne Joker. Die Zeiten schließen Lesen, Rätsel und Menüs ein.
+- Unter **Spielstatistik → Hier hast du länger nachgedacht** stehen richtige Einzelaufgaben ab zehn Sekunden und dem 1,5-Fachen des persönlichen Medians. Pro Person und Rechenart zählen mindestens drei richtige Erstversuche ohne Joker. Die Zeiten schließen Lesen und Menüs ein. Die Zeit im Rätsel wird abgezogen.
 - „Fehler trainieren“ verwendet neue Aufgaben derselben Rechenart mit möglichst ähnlicher Schwierigkeit. Die Klassenstufe, die Zahlenbereiche, die Dauer und die Teamregeln bleiben erhalten. Auch korrigierte Fehler und Aufgaben mit Joker zählen. Ohne passende Aufgabe bleibt die Schaltfläche inaktiv.
 - Von 20 neuen Stationen üben 12 solche Aufgaben (60 %), 5 orientieren sich an längeren Rechnungen (25 %) und 3 an bereits gelösten Aufgaben (15 %). Eine Teamstation zählt einmal. Fehlt eine Gruppe, teilen sich die übrigen ihren Anteil im gleichen Verhältnis. Für längere Rechnungen zählen richtige Einzelaufgaben ohne Hilfe ab dem 1,5-Fachen des Zeitmedians derselben Rechenart. Im Training gilt dieser Mix anstelle der normalen Gewichtung.
 - „Noch einmal spielen“ startet mit leeren Zählern und denselben Einstellungen. Im Training bleibt dabei auch die Aufteilung erhalten. Alle Berechnungen laufen lokal im Browser.
@@ -112,13 +122,19 @@ Die Stufe beeinflusst nur die Länge der Sackgassen. Die Klassenstufe und der Au
 
 Die Zeitübersicht ordnet jeden Abschnitt nur einmal zu. Eine neue Aufgabe zählt als Rechenzeit. Die Zeit bei bereits beantworteten Aufgaben steht unter „Erneutes Rechnen und Prüfen“. Unter „Mauern und Rückwege“ zählt die Zeit an einer Mauer oder einem vollständig erkundeten, geschlossenen Weg. Zeiten aus älteren Spielständen, die schon zusammengefasst waren, lassen sich rückwirkend nicht trennen. Das Wegbuch, die Jokerfenster und andere Menüs haben eigene Zeiten. Aktive Spielzeit und Pausen ergeben zusammen die Gesamtdauer. Für frühere Spielstände kann Zeit ohne Aufteilung übrig bleiben.
 
-Die Antwortzeit pro Aufgabe umfasst weiterhin die Zeit von der Anzeige bis zur Abgabe einschließlich geöffneter Fenster und ohne Pausen. Sie ist eine eigene Messung. Neben dem Durchschnitt steht der Median der Erstversuche. Er ist der mittlere Wert der sortierten Zeiten, bei gerader Anzahl der Durchschnitt der beiden mittleren Werte.
+Die Antwortzeit pro Aufgabe umfasst weiterhin die Zeit von der Anzeige bis zur Abgabe einschließlich geöffneter Menüs. Pausen und die Zeit im Rätsel werden abgezogen. Sie ist eine eigene Messung. Neben dem Durchschnitt steht der Median der Erstversuche. Er ist der mittlere Wert der sortierten Zeiten, bei gerader Anzahl der Durchschnitt der beiden mittleren Werte.
 
 Die Uhr läuft ab dem Betreten des Labyrinths **5 bis 40 Minuten**, auch im Wegbuch und in Menüs. Die Strecke wächst bei Bedarf. Der Hauptweg wird im Lauf der Zeit schwerer, auf Nebenwegen werden die Aufgaben leichter.
 
 Mit **Pause** könnt ihr die Uhr pro Unterbrechung bis zu fünf Minuten anhalten. Die Aufgabe bleibt verdeckt und eure Eingaben bleiben erhalten. Ihr könnt vorher weiterspielen oder die Uhr nach fünf Minuten automatisch weiterlaufen lassen.
 
-Kurz vor Schluss öffnet die nächste richtige Antwort auf dem Hauptweg den Ausgang, wenn sie einen neuen Weg freilegt. Das Zeitfenster beträgt 125 % der typischen Dauer der letzten Aufgaben, mindestens 12 Sekunden, höchstens 90 Sekunden und höchstens 10 % der Spielzeit. Bei **0:00** bleibt die offene Aufgabe mit euren Eingaben stehen. Rechnet ohne Zeitdruck weiter und drückt „Abgeben“. Die letzte Antwort zählt, auch wenn sie erst nach Ablauf kommt. Der Bericht zeigt die tatsächliche Spielzeit. Ihr könnt weiterhin Joker nutzen und das Wegbuch lesen. Zurückgehen und Austauschen der Aufgabe sind jetzt gesperrt. Nach der Abgabe folgt direkt die Auswertung, ohne einen weiteren Weg oder einen nachträglichen Sieg. Ist keine Aufgabe offen, etwa an einer Mauer, erscheint die Auswertung sofort.
+Kurz vor Schluss öffnet die nächste richtige Antwort auf dem Hauptweg den Ausgang, wenn sie einen neuen Weg freilegt. Das Zeitfenster beträgt 125 % der typischen Dauer der letzten Aufgaben, mindestens 12 Sekunden, höchstens 90 Sekunden und höchstens 10 % der Spielzeit. Bei **0:00** bleibt die offene Aufgabe mit euren Eingaben stehen. Rechnet ohne Zeitdruck weiter und drückt „Abgeben“. Die letzte Antwort zählt, auch wenn sie erst nach Ablauf kommt. Der Bericht zeigt die tatsächliche Spielzeit. Ihr könnt weiterhin Joker nutzen und das Wegbuch lesen. Zurückgehen und Austauschen der Aufgabe sind jetzt gesperrt. Normalerweise folgt nach der Abgabe die Auswertung. An einer Mauer endet die reguläre Zeit direkt bei 0:00.
+
+### Schlussphase
+
+Habt ihr die Schlussphase eingeschaltet und sind noch Fehler auf eurem aktuellen Weg offen, startet die Zusatzzeit nach der letzten Abgabe oder direkt an der Mauer. Ihr seht eure letzten Antworten mit der neuesten Station oben. Welche Rechnung zu prüfen ist, bleibt geheim. Verlassene Nebenwege spielen keine Rolle. Ändert eine Station und wählt **Prüfen**. Richtige Teilantworten bleiben erhalten. Die Zeit läuft auch beim Neuladen weiter. Es gibt keine neuen Aufgaben, Joker oder Pausen in dieser Phase. Sind alle offenen Fehler behoben, öffnet sich der Ausgang. Sonst geht es nach Ablauf in die Schatzkammer.
+
+Die Fehleranalyse in der Auswertung nennt jetzt auch mögliche ausgelassene Stellenwerte und Abweichungen um 10 oder 100. Das sind Hinweise zum Nachrechnen. Die tatsächliche Ursache lässt sich aus einem Ergebnis allein nicht ablesen.
 
 ### Rechenweg
 

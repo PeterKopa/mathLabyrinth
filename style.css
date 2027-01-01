@@ -265,3 +265,14 @@
 
 .mistakes .attempt-trail{font-size:1.06rem;font-weight:700;color:var(--forest);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .answer-row .primary{white-space:normal;line-height:1.2}
+
+.round-options .settings-grid{margin:12px 0}
+.review-card{overflow:visible}
+.review-time,.fix-row,.fix-input{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.review-time,.fix-row{justify-content:space-between}
+.review-time{position:sticky;top:0;z-index:2;background:var(--forest);color:white;padding:14px 20px;border-radius:16px;font-size:1.15rem}
+.review-time .timer{color:white;font-variant-numeric:tabular-nums}
+.fix-row{padding:14px 0;border-top:1px solid var(--line)}
+.fix-row small{color:var(--muted)}
+.fix-input{font-size:1.1rem;margin-top:6px}
+.fix-input input{width:7ch;min-width:5rem;box-sizing:content-box;text-align:center;padding:8px;font-size:1.1rem}

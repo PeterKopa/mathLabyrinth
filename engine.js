@@ -13,7 +13,7 @@ const DEAD_ENDS={
  hard:{label:'Schwer',min:1,max:2},
  veryHard:{label:'Sehr schwer',min:0,max:3}
 };
-const DEFAULT={world:'mist',teamEvery:5,grade:5,weights:{...PRESETS[5]},addDigits:3,subDigits:2,mulMode:'both',divMode:'small',divRest:'none',jokers:3,players:2,playerShare:50,duration:40,deadEndLength:'medium',avatars:['🐼','🧙']};
+const DEFAULT={correctionMinutes:0,adaptive:0,puzzles:1,world:'mist',teamEvery:5,grade:5,weights:{...PRESETS[5]},addDigits:3,subDigits:2,mulMode:'both',divMode:'small',divRest:'none',jokers:3,players:2,playerShare:50,duration:40,deadEndLength:'medium',avatars:['🐼','🧙']};
 function deadEndRange(key=DEFAULT.deadEndLength){
  if(Object.prototype.hasOwnProperty.call(DEAD_ENDS,key)&&typeof key==='string')return DEAD_ENDS[key];
  // Previously saved rounds keep their original distances.
@@ -55,6 +55,7 @@ function validate(c){
  if(!totalWeight(gradeWeights(c.grade,c.weights)))throw Error('Wählt mindestens eine Rechenart.');
  if(!['none','with'].includes(c.divRest??'none')||![2,3].includes(c.addDigits)||![2,3].includes(c.subDigits)||!['small','large','both'].includes(c.mulMode)||!['small','large','both'].includes(c.divMode))throw Error('Bitte gültige Zahlenbereiche wählen.');
  if(!Number.isInteger(c.jokers)||c.jokers<0||c.jokers>3||![1,2].includes(c.players)||!Number.isInteger(c.duration)||c.duration<5||c.duration>40)throw Error('Bitte gültige Spieleinstellungen wählen.');
+ if(![0,1,2].includes(c.correctionMinutes??0)||![0,1].includes(c.adaptive??0)||![0,1].includes(c.puzzles??1))throw Error('Bitte prüft die Rundenoptionen.');
  const share=c.playerShare??DEFAULT.playerShare;
  if(!Number.isInteger(share)||share<0||share>100)throw Error('Bitte wählt eine Aufteilung zwischen 0 und 100 %.');
  deadEndRange(c.deadEndLength);
@@ -276,6 +277,7 @@ const gear={
 // Rotate by the last appearance, including skipped puzzles. Keep the spare
 // item and replace a previously offered one if both were already used.
 function explore(s,n,number){
+ if(s.config.puzzles===0)return;
  const phase=(number+2)%6;
  if(phase!==4&&phase!==5&&phase!==0)return;
  const random=rnd(s.seed+number*7351),bag=s.bag??=[];
@@ -310,13 +312,22 @@ function explore(s,n,number){
 }
 function challenge(s){
  const c=node(s).challenge;
- if(!c||c.done||s.activeChallenge!==node(s).id||s.endedAt!==null||s.pausedAt!=null||exploredEnds(s).has(node(s).id))return null;
+ if(s.finale||!c||c.done||s.activeChallenge!==node(s).id||s.endedAt!==null||s.pausedAt!=null||exploredEnds(s).has(node(s).id))return null;
  return gear[c.item].tasks[c.index];
+}
+function openPuzzle(s,now=Date.now()){
+ const task=challenge(s);
+ if(!task)return null;
+ node(s).challenge.opened=true;
+ activity(s,'puzzle',now);
+ return task;
 }
 function useGear(s,item){
  if(!challenge(s)||!s.bag?.includes(item))return null;
  const n=node(s);
- if(n.challenge.item!==item)return false;
+ const c=n.challenge;
+ c.opened=true;
+ if(c.item!==item){c.misses=(c.misses||0)+1;return false;}
  s.bag.splice(s.bag.indexOf(item),1);
  n.challenge.done=true;
  n.challenge.refill=s.jokers<s.config.jokers;
@@ -351,22 +362,25 @@ function activeMs(s,now){
 // Measure one activity at a time on the pause-adjusted round clock.
 // An old save has no timeline. Leave its earlier minutes unclassified.
 function baseActivity(s){
+ if(s.finale)return 'finale';
  const n=node(s);
  if(n.wall||exploredEnds(s).has(n.id))return 'review';
  return s.attempts.some(a=>a.id===n.id)?'retry':'math';
 }
 function activity(s,kind=baseActivity(s),now=Date.now()){
  if(s.endedAt!==null)return;
- const at=activeMs(s,!s.finalTaskId&&!node(s).task?Math.min(now,deadline(s)):now);
+ const at=activeMs(s,s.finale?Math.min(now,s.finale.until):!s.finalTaskId&&!node(s).task?Math.min(now,deadline(s)):now);
  const clock=s.clock??={kind,at,totals:{unknown:at}};
  if(at<clock.at)return;
+ // Exclude the puzzle window from both players' response times.
+ if(clock.kind==='puzzle'&&Number.isFinite(s.taskSince))s.taskSince+=at-clock.at;
  clock.totals[clock.kind]=(clock.totals[clock.kind]||0)+at-clock.at;
  clock.at=at;
  clock.kind=kind;
 }
 function timeline(s,now){
  const active=activeMs(s,now),pause=(s.pausedMs||0)+pausedFor(s,now);
- const times={math:0,retry:0,review:0,book:0,help:0,menu:0,unknown:0,...s.clock?.totals};
+ const times={math:0,puzzle:0,finale:0,retry:0,review:0,book:0,help:0,menu:0,unknown:0,...s.clock?.totals};
  if(s.clock)times[s.clock.kind]+=Math.max(0,active-s.clock.at);
  else times.unknown=active;
  return {times,active,pause,total:active+pause};
@@ -695,6 +709,19 @@ function exitWindow(s){
  const typical=times.length?times[Math.floor(times.length/2)]:30000;
  return Math.min(90000,s.config.duration*6000,Math.max(12000,typical*1.25));
 }
+// Only earlier first attempts influence the next new main-path task.
+// Replaying a station or using a second attempt cannot build a streak.
+function adjustment(s,type){
+ if(!s.config.adaptive||s.practice)return 0;
+ const first=new Map();
+ for(const a of s.attempts){
+  if(a.type!==type||a.grade!==s.config.grade||first.has(attemptKey(a)))continue;
+  first.set(attemptKey(a),isCorrect(a)&&!a.helped);
+ }
+ const recent=[...first.values()].slice(-4);
+ if(recent.length>=3&&recent.slice(-3).every(Boolean))return 1;
+ return recent.filter(ok=>!ok).length>=2?-1:0;
+}
 function prepareNext(s,n,next,now){
  if(s.visited.includes(next))return;
  if(!s.nodes[next]&&next.startsWith('b'))enterBranch(s,n,next);
@@ -708,7 +735,18 @@ function prepareNext(s,n,next,now){
  const elapsed=activeMs(s,now);
  const level=next.startsWith('m')?Math.min(5,1+Math.floor(5*elapsed/(s.config.duration*60000))):Math.max(1,n.task.level-1);
  const random=rnd(s.seed+Math.imul(s.visited.length,7919));
- dest.task=s.practice?practiceTask(s,dest,random):freshTask(s,dest,availableType(s,dest),level,s.config,random);
+ if(s.practice)dest.task=practiceTask(s,dest,random);
+ else{
+  const type=availableType(s,dest),shift=next.startsWith('m')?adjustment(s,type):0;
+  let choice;
+  // Sample only from the selected number range. This also adapts the
+  // small tables, where raising the level alone barely changes division.
+  for(let i=0;i<(shift?5:1);i++){
+   const t=freshTask(s,dest,type,Math.max(1,Math.min(5,level+shift)),s.config,random);
+   if(!choice||shift*(rewardLevel(t)-rewardLevel(choice))>0)choice=t;
+  }
+  dest.task=choice;
+ }
  // Both paths share the same places so the scenery cannot reveal a mistake.
  choosePlace(s,n,dest);
 }
@@ -722,11 +760,11 @@ function availableType(s,n){
 const rangeKeys=['addDigits','subDigits','mulMode','divMode','divRest','grade'];
 function canReplace(s){
  const n=node(s);
- return !s.finalTaskId&&!!n.task&&!s.attempts.some(a=>a.id===n.id)&&!s.helps.some(h=>h.id===n.id||h.target===n.id);
+ return !s.finale&&!s.finalTaskId&&!!n.task&&!s.attempts.some(a=>a.id===n.id)&&!s.helps.some(h=>h.id===n.id||h.target===n.id);
 }
 function changeRange(s,settings,replaceCurrent=false,now=Date.now()){
  if(s.pausedAt!=null||s.endedAt!==null)throw Error('Die Runde ist nicht aktiv.');
- if(s.finalTaskId)throw Error('Die letzte Aufgabe bleibt erhalten.');
+ if(s.finale||s.finalTaskId)throw Error('Die letzte Aufgabe bleibt erhalten.');
  const c={...s.config};
  for(const k of rangeKeys)if(settings[k]!==undefined)c[k]=settings[k];
  applyGrade(c);
@@ -772,24 +810,74 @@ function assign(s,id){
   s.teamCount=(s.teamCount||0)+1;
  }else s.assigned[id]=scheduledPlayer(s.config,count-(s.teamCount||0));
 }
-function remaining(s,now=Date.now()){return Math.max(0,Math.ceil((s.config.duration*60000-activeMs(s,s.endedAt??now))/1000));}
+function remaining(s,now=Date.now()){
+ if(s.finale)return Math.max(0,Math.ceil((s.finale.until-(s.endedAt??now))/1000));
+ return Math.max(0,Math.ceil((s.config.duration*60000-activeMs(s,s.endedAt??now))/1000));}
 function finish(s,reason,now=Date.now()){
  resume(s,now);
  if(s.endedAt===null){
   // Count the time actually spent finishing a task. A delayed clock tick
   // at a wall, on the other hand, should not add idle time to the report.
+  if(s.finale){
+   s.endedAt=Math.min(now,s.finale.until);
+   s.reason=reason==='exit'&&now<s.finale.until?'exit':'time';
+   return s;
+  }
   s.endedAt=s.finalTaskId?now:Math.min(now,deadline(s));
   s.reason=now>=deadline(s)||s.finalTaskId?'time':reason;
  }
  return s;
 }
+// Show the most recent submission at each station on the current route.
+// An abandoned detour is not a barrier to finishing the round.
+function reviewRows(s){
+ const latest=new Map();
+ for(const a of s.attempts){
+  if(a.part!==2)latest.set(a.id,[a]);
+  else latest.get(a.id)?.push(a);
+ }
+ return s.path.slice().reverse().map(id=>latest.get(id)).filter(Boolean);
+}
+function timeUp(s,now){
+ const minutes=s.config.correctionMinutes;
+ if(!minutes||!reviewRows(s).some(row=>row.some(a=>!isCorrect(a))))return finish(s,'time',now);
+ const start=s.finalTaskId?now:deadline(s);
+ delete s.finalTaskId;
+ s.finale={start,until:start+minutes*60000};
+ activity(s,'finale',start);
+ s.taskSince=start;
+ return checkTime(s,now);
+}
+function correct(s,id,inputs,now=Date.now()){
+ if(!s.finale||s.endedAt!==null)throw Error('Die Schlussphase ist nicht aktiv.');
+ if(now>=s.finale.until)return finish(s,'time',now);
+ const rows=reviewRows(s);
+ const row=rows.find(parts=>parts[0].id===id);
+ if(!row||row.length!==inputs.length)throw Error('Prüft die Eingaben.');
+ const n=s.nodes[id];
+ const attempts=row.map((a,i)=>{
+  const t=a.part===2?n.partner:n.task;
+  const [value,rest]=String(a.value).split(' Rest ');
+  // Preserve solved parts, including the other half of a team task.
+  const input=isCorrect(a)?{value,rest}:inputs[i];
+  return {...makeAttempt(s,n,t,a.part,{...input,player:a.player,work:a.work},now),finale:true};
+ });
+ if(attempts.every((a,i)=>a.value===row[i].value))return s;
+ const ok=attempts.every(isCorrect);
+ for(const a of attempts)a.stationOK=ok;
+ s.attempts.push(...attempts);
+ s.taskSince=now;
+ if(ok&&rows.every(parts=>parts===row||parts.every(isCorrect)))finish(s,'exit',now);
+ return s;
+}
 function checkTime(s,now=Date.now()){
+ if(s.finale)return now>=s.finale.until?finish(s,'time',now):s;
  if(pauseLeft(s,now))return s;
  resume(s,now);
  if(s.endedAt!==null||s.finalTaskId||now<deadline(s))return s;
  const n=node(s);
  if(n.task&&!exploredEnds(s).has(n.id))s.finalTaskId=n.id;
- else finish(s,'time',now);
+ else timeUp(s,now);
  return s;
 }
 function makeAttempt(s,n,t,part,input,now){
@@ -810,7 +898,7 @@ function makeAttempt(s,n,t,part,input,now){
 function answer(s,value,player,work='',now=Date.now(),rest,partner){
  checkTime(s,now);
  const n=node(s);
- if(s.pausedAt!=null||s.endedAt!==null||!n.task||exploredEnds(s).has(n.id))throw Error('An diesem Ort gibt es keine offene Aufgabe.');
+ if(s.pausedAt!=null||s.endedAt!==null||s.finale||!n.task||exploredEnds(s).has(n.id))throw Error('An diesem Ort gibt es keine offene Aufgabe.');
  const attempts=[makeAttempt(s,n,n.task,n.partner?1:0,{value,player,work,rest},now)];
  if(n.partner){
   if(!partner)throw Error('Tragt beide Antworten ein.');
@@ -822,7 +910,7 @@ function answer(s,value,player,work='',now=Date.now(),rest,partner){
  // The last submission is graded normally, without opening another location.
  if(s.finalTaskId){
   s.attempts.push(...attempts);
-  return finish(s,'time',now);
+  return timeUp(s,now);
  }
  const hasOpenMistake=ok&&!!openMistake(s);
  let next=ok?n.yes:n.no;
@@ -844,7 +932,7 @@ function answer(s,value,player,work='',now=Date.now(),rest,partner){
  activity(s,undefined,now);
  if(node(s).wall)s.walls.push(next);if(node(s).exit)finish(s,'exit',now);return s;
 }
-function back(s,steps=1,now=Date.now()){if(s.pausedAt!=null||s.endedAt!==null||s.finalTaskId)return s;let n=Math.min(Math.max(0,Math.trunc(steps)),s.path.length-1);if(n){s.path.splice(-n);s.foundNow=false;s.taskSince=now;s.returns++;s.returnSteps+=n;s.lastDirection=null;activity(s,undefined,now);}return s;}
+function back(s,steps=1,now=Date.now()){if(s.pausedAt!=null||s.endedAt!==null||s.finalTaskId||s.finale)return s;let n=Math.min(Math.max(0,Math.trunc(steps)),s.path.length-1);if(n){s.path.splice(-n);s.foundNow=false;s.taskSince=now;s.returns++;s.returnSteps+=n;s.lastDirection=null;activity(s,undefined,now);}return s;}
 function jump(s,id,now=Date.now()){let i=s.path.lastIndexOf(id);if(i<0)throw Error('Dieser Ort liegt nicht auf eurem aktuellen Weg.');return back(s,s.path.length-1-i,now);}
 // These helpers use only the travelled path and the player's own journal.
 // Never use the correct answer or unvisited exits to suggest where to return.
@@ -920,7 +1008,7 @@ function helpStatus(s,mode='math'){
  const type=wall?'detour':mode==='math'?'math':'orientation';
  const target=wall?openMistake(s)?.id:n.id;
  const unlocked=!!target&&s.helps.some(h=>h.mode===type&&(h.target??h.id)===target);
- const available=s.pausedAt==null&&s.endedAt===null&&!!target&&(unlocked||s.jokers>0);
+ const available=!s.finale&&s.pausedAt==null&&s.endedAt===null&&!!target&&(unlocked||s.jokers>0);
  return {type,target,unlocked,available};
 }
 function help(s,mode='math',now=Date.now()){
@@ -989,6 +1077,17 @@ function possibleCause(a){
   }
  }
  const gap=Math.abs(v-target);
+ if(a.type==='add'||a.type==='sub'){
+  if(gap===10||gap===100)
+   return hint('Um '+gap+' zu '+(v>target?'hoch':'niedrig'),'Prüfe die '+(gap===10?'Zehner':'Hunderter')+' und den Übertrag.');
+  for(const [number,sign] of [[y,a.type==='sub'?-1:1],[x,1]]){
+   for(const place of [100,10]){
+    const chunk=Math.floor(number/place)%10*place;
+    if(chunk&&chunk!==number&&target-sign*chunk===v)
+     return hint('Möglicherweise '+chunk+' ausgelassen','Zerlege '+number+' in '+chunk+' + '+(number-chunk)+'. Hast du beide Teile benutzt?');
+   }
+  }
+ }
  if(Number.isInteger(gap)&&gap>=2&&gap<=5){
   const tip=a.type==='add'||a.type==='sub'?'Prüfe noch einmal die Einerstelle.':'Prüfe den letzten Rechenschritt.';
   return hint('Um '+gap+' zu '+(v>target?'hoch':'niedrig'),tip);
@@ -1039,6 +1138,15 @@ function longerAnswers(s,firsts){
 }
 function stats(s){
  const time=timeline(s,s.endedAt??Date.now());
+ const challenges=s.visited.map(id=>s.nodes[id].challenge).filter(Boolean);
+ const puzzles={offered:challenges.length,opened:0,solved:0,skipped:0,unfinished:0,misses:0};
+ for(const c of challenges){
+  if(c.opened||c.done)puzzles.opened++;
+  if(c.done)puzzles.solved++;
+  else if(c.misses)puzzles.unfinished++;
+  else puzzles.skipped++;
+  puzzles.misses+=c.misses||0;
+ }
  const adventures=s.visited.map(id=>s.nodes[id]).filter(n=>n.challenge?.done).map(n=>{
   const {item,index,refill}=n.challenge;
   return gear[item].tasks[index][0]+' · '+gear[item].name+' · '+n.title+(refill?' · Joker aufgefüllt':'');
@@ -1103,8 +1211,8 @@ function stats(s){
   ...learning(),per,byType:breakdown(firsts,true),repeat,
   walls:s.walls.length,uniqueWalls:new Set(s.walls).size,returns:s.returns,returnSteps:s.returnSteps,
   medals:medalsFor(s),jokers:s.helps.length,found:s.found||0,team:firsts.filter(a=>a.part===1).length,
-  badges,adventures,longer:longerAnswers(s,firsts),errors:errorList(s.attempts),timeline:time,
+  badges,adventures,puzzles,longer:longerAnswers(s,firsts),errors:errorList(s.attempts),timeline:time,
   seconds:Math.floor(time.active/1000)};
 }
-const api={speedText,gear,challenge,useGear,activity,possibleCause,practicePlan,practiceRound,DIFFICULTY,rewardLevel,pause,pauseLeft,resume,medalChance,refillChance,attemptKey,WORLDS,applyGrade,typesFor,gradeWeights,compatibleWeights,percentages,TYPES,LABEL,PRESETS,DEFAULT,DEAD_ENDS,deadEndRange,validate,rnd,task,build,create,node,remaining,finish,checkTime,answer,back,jump,journal,returnOptions,knownWall,exploredEnds,refreshWorkChecks,helpStatus,help,stats,isCorrect,exitWindow,changeRange,canReplace,openMistake,detour}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MazeEngine=api;
+const api={correct,reviewRows,openPuzzle,speedText,gear,challenge,useGear,activity,possibleCause,practicePlan,practiceRound,DIFFICULTY,rewardLevel,pause,pauseLeft,resume,medalChance,refillChance,attemptKey,WORLDS,applyGrade,typesFor,gradeWeights,compatibleWeights,percentages,TYPES,LABEL,PRESETS,DEFAULT,DEAD_ENDS,deadEndRange,validate,rnd,task,build,create,node,remaining,finish,checkTime,answer,back,jump,journal,returnOptions,knownWall,exploredEnds,refreshWorkChecks,helpStatus,help,stats,isCorrect,exitWindow,changeRange,canReplace,openMistake,detour}; if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MazeEngine=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

@@ -1,5 +1,5 @@
 (function(){'use strict';
-const VERSION='0.6.0';
+const VERSION='0.7.0';
 const E=window.MazeEngine, app=document.getElementById('app'),modal=document.getElementById('modal'),modalContent=document.getElementById('modalContent'),modalTitle=document.getElementById('modal-title'),header=document.getElementById('headerStatus');
 const STORAGE='mathLabyrinth.session.v1',CFG='mathLabyrinth.config.v1';
 const ICONS=['🐼','🧙','🐉','🦊','🛡️','🦌','⛄','🧭','🐧','🦉'];
@@ -84,7 +84,15 @@ function wizard(){
  header.textContent='Version '+VERSION;let inner='';
  if(step===0){inner=`<div class="eyebrow">Schritt 1 von 3</div><h1>Wählt euer Niveau</h1><p class="muted">Wählt eine Klasse und ein Labyrinth für euer Abenteuer.</p><div class="choice-grid">${[3,4,5].map(g=>`<button class="choice ${config.grade===g?'selected':''}" data-action="grade" data-value="${g}" aria-pressed="${config.grade===g}"><strong>Klasse ${g}</strong><small>${g===3?'Einmaleins und Grundrechnen':g===4?'Größere Zahlen und Division':'Potenzen und komplexere Aufgaben'}</small></button>`).join('')}</div>${selectField('world','Labyrinth',Object.entries(E.WORLDS).map(([id,w])=>[id,w.title]))}<button class="primary wide" data-action="next">Aufgaben wählen</button><button class="outline" data-action="guide">So spielt ihr · mit Beispielen</button>`;}
  if(step===1)inner=mixPanel();
- if(step===2){inner=`<div class="eyebrow">Schritt 3 von 3</div><h1>Bereit fürs Abenteuer?</h1><div class="settings-grid">${selectField('duration','Spieldauer',Array.from({length:36},(_,i)=>[i+5,`${i+5} Minuten`]))}${selectField('deadEndLength','Aufgaben bis zur Mauer',wallOptions)}${selectField('jokers','Gemeinsame Joker',[[0,'Keine'],[1,'1 Joker'],[2,'2 Joker'],[3,'3 Joker']])}${selectField('players','Spielerzahl',[[1,'1 Spieler'],[2,'2 Spieler']])}</div><div id="distribution">${distribution()}</div><div id="avatarChoices">${avatarChoices()}</div><p class="muted">Für jeden falschen Abzweig wird eine Anzahl aus dem gewählten Bereich ausgelost. Die Spielzeit beginnt beim Betreten.</p><div class="config-actions"><button class="outline" data-action="prev">Zurück</button><button class="primary next" data-action="start">Labyrinth betreten</button></div>`;}
+ if(step===2){inner=`<div class="eyebrow">Schritt 3 von 3</div><h1>Bereit fürs Abenteuer?</h1><div class="settings-grid">${selectField('duration','Spieldauer',Array.from({length:36},(_,i)=>[i+5,`${i+5} Minuten`]))}${selectField('deadEndLength','Aufgaben bis zur Mauer',wallOptions)}${selectField('jokers','Gemeinsame Joker',[[0,'Keine'],[1,'1 Joker'],[2,'2 Joker'],[3,'3 Joker']])}${selectField('players','Spielerzahl',[[1,'1 Spieler'],[2,'2 Spieler']])}</div>
+  <details class="round-options"><summary>Rätsel, Schlussphase und Schwierigkeit</summary>
+   <div class="settings-grid">
+    ${selectField('puzzles','Zwischenrätsel',[[1,'Freiwillig'],[0,'Aus – nur rechnen']])}
+    ${selectField('correctionMinutes','Schlussphase',[[0,'Aus'],[1,'1 Minute'],[2,'2 Minuten']])}
+    ${selectField('adaptive','Schwierigkeit',[[0,'Nach Spielzeit'],[1,'Passt sich an']])}
+   </div>
+   <p class="muted">Die Schlussphase gibt euch Zeit, offene Fehler zu finden. „Passt sich an“ macht neue Aufgaben je nach euren letzten Versuchen leichter oder schwerer. Eure Zahlenbereiche bleiben gleich.</p>
+  </details><div id="distribution">${distribution()}</div><div id="avatarChoices">${avatarChoices()}</div><p class="muted">Für jeden falschen Abzweig wird eine Anzahl aus dem gewählten Bereich ausgelost. Die Spielzeit beginnt beim Betreten.</p><div class="config-actions"><button class="outline" data-action="prev">Zurück</button><button class="primary next" data-action="start">Labyrinth betreten</button></div>`;}
  app.innerHTML=`<div class="card">${step===0?scene({art:0,title:E.WORLDS[config.world].title},config,'welcome'):''}<div class="body stack"><div class="stepbar" aria-label="Schritt ${step+1} von 3">${[0,1,2].map(x=>`<span class="${x<=step?'active':''}"></span>`).join('')}</div>${inner}</div></div>`;
 }
 function distribution(){
@@ -193,9 +201,10 @@ Probe: 52 · 3 + 2 = 158</pre></details>`}
   <p>Wie viele Aufgaben nach einem falschen Abzweig bis zur Mauer kommen, hängt von eurer gewählten Stufe ab. Erst an der Mauer erinnert euch das Spiel ans Nachprüfen. Tippt im Wegbuch auf einen Ort auf der Karte, um die Rechnung zu sehen. Auch mehrere Schritte zurück sind kostenlos. Eure letzte Antwort steht noch im Feld. Ändert sie oder bestätigt sie mit „Antwort beibehalten“. Das klappt auch zu zweit.</p>
   <p>💎 Ein gemeinsamer Joker zeigt euch beim Rechnen die Schritte. An einer Mauer zeigt er, wo ihr falsch abgebogen seid. Ihr könnt jede Hilfe kopieren und kostenlos wieder öffnen. Übernehmt die Schritte ins Rechenblatt oder hängt sie an eure Notizen an. Füllt die Fragezeichen selbst aus.</p>
   <h3>🎒 Euer Rucksack</h3>
-  <p>Ihr sammelt bis zu zwei von zehn Gegenständen ein. Ist euer Rucksack voll, kann ein Gegenstand für das nächste Rätsel wechseln. Am vierten neuen Ort und danach alle sechs neuen Orte wartet ein kleines Rätsel. Tippt auf den passenden Gegenstand oder rechnet einfach weiter. Ihr dürft es mehrmals versuchen. Für jedes gelöste Rätsel bekommt ihr einen Stern und füllt einen leeren Jokerplatz auf, falls einer frei ist.</p>
+  <p>Ihr sammelt bis zu zwei von zehn Gegenständen ein. Ist euer Rucksack voll, kann ein Gegenstand für das nächste Rätsel wechseln. Am vierten neuen Ort und danach alle sechs neuen Orte wartet ein kleines Rätsel. Öffnet das Rätsel und wählt einen Gegenstand. Oder rechnet direkt weiter. Im dritten Schritt könnt ihr die Rätsel auch ausschalten. Ihr dürft es mehrmals versuchen. Für jedes gelöste Rätsel bekommt ihr einen Stern und füllt einen leeren Jokerplatz auf, falls einer frei ist.</p>
   <h3>4 · Öffnet den Ausgang</h3>
   <p>Die Uhr läuft auch im Wegbuch und in Menüs weiter. Kurz vor Schluss öffnet eine richtige neue Aufgabe auf dem Hauptweg den Ausgang. Bei 0:00 dürft ihr die aktuelle Aufgabe in Ruhe fertig rechnen. Die Antwort zählt noch. Mit „Pause“ stoppt ihr die Uhr für bis zu fünf Minuten. Danach läuft sie von selbst weiter.</p>
+  <p>Im dritten Schritt könnt ihr eine Schlussphase wählen. Sind nach der letzten Aufgabe noch Fehler auf eurem Weg offen, habt ihr eine oder zwei Minuten zum Prüfen. Ändert die Antworten und tippt pro Station auf „Prüfen“. Sind alle Fehler behoben, öffnet sich der Ausgang.</p>
   <h3>5 · Entdeckt eure Schätze</h3>
   <p>Leere Jokerplätze können sich unterwegs wieder füllen. Das klappt besonders oft, wenn ihr eine schwere Aufgabe gleich ohne Hilfe löst.</p>
   <p>🏅 Für jede gelöste schwere oder sehr schwere Aufgabe ist eine Medaille sicher. Bei leichteren Aufgaben entscheidet auch das Glück. Die Schwierigkeit hängt von der Rechnung und eurer Klasse ab. Im Team zählt der schwierigere Teil.</p>
@@ -335,22 +344,31 @@ function returnButtons(expanded){
 }
 function backpack(){
  const n=E.node(state),task=E.challenge(state);
- if(task){
-  const [title,question]=task;
-  return `<div class="puzzle"><div><strong>🎒 ${esc(title)}</strong> · ${esc(question)}</div>
-   <div class="choices">${state.bag.map(key=>`<button class="outline" data-action="gear" data-value="${esc(key)}">${esc(E.gear[key].name)}</button>`).join('')}</div>
-   <small id="puzzleNote">Freiwillig · Ihr könnt auch direkt rechnen.</small></div>`;
- }
+ if(task)return `<div class="puzzle"><strong>🎒 ${esc(task[0])}</strong>
+  <div class="choices"><button class="outline" data-action="puzzle">Rätsel öffnen</button></div>
+  <small>Freiwillig · Ihr könnt auch direkt rechnen.</small></div>`;
  if(n.challenge?.done)return `<div class="discovery">⭐ Rätsel gelöst! ${n.challenge.refill?'Ein Jokerplatz wurde aufgefüllt.':''}</div>`;
  if(!state.bag?.length)return '';
  const found=n.pickup&&state.lastDirection&&state.bag.includes(n.pickup)&&!state.attempts.some(a=>a.id===n.id);
  return `<div class="gear-line">🎒 ${found?'Eingesammelt':'Rucksack'} · ${state.bag.map(k=>esc(E.gear[k].name)).join(' · ')}</div>`;
 }
+function showPuzzle(){
+ if(mode!=='play')return;
+ const task=E.openPuzzle(state);
+ if(!task)return;
+ showDialog('🎒 '+task[0],`<div class="stack">
+  <p>${esc(task[1])}</p>
+  ${state.bag.map(key=>`<button class="outline" data-action="gear" data-value="${esc(key)}">${esc(E.gear[key].name)}</button>`).join('')}
+  <div id="puzzleNote" role="status"></div>
+  <button class="primary" data-action="close">Weiterrechnen</button>
+ </div>`,'puzzle');
+}
 function chooseGear(key){
  if(mode!=='play')return;
  const accepted=E.useGear(state,key);
- if(accepted===false)return error('Probiert den anderen Gegenstand.','puzzleNote');
+ if(accepted===false){persist();return error('Probiert den anderen Gegenstand.','puzzleNote');}
  if(!accepted)return;
+ closeDialog();
  persist();
  // Update only the riddle and Joker controls, leaving both players’ work untouched.
  document.getElementById('backpack').innerHTML=backpack();
@@ -360,7 +378,49 @@ function chooseGear(key){
  document.querySelector('[data-action=help]').disabled=!E.helpStatus(state).available;
  focusResult();
 }
+function finaleScreen(){
+ header.innerHTML='<span>Schlussphase</span><button class="abort" data-action="confirmEnd">Beenden</button>';
+ const forms=E.reviewRows(state).map((parts,i)=>`
+  <form class="fix-row" data-review="${i}">
+   <div>
+    <small>${esc(parts[0].title)}</small>
+    ${parts.map((a,j)=>{
+     const [value,rest]=String(a.value).split(' Rest ');
+     const field=(label,v)=>`<input id="${label}-${i}-${j}" value="${esc(v)}" inputmode="numeric" pattern="[0-9]+" autocomplete="off" required aria-label="${label} für ${esc(a.task)}">`;
+     return `<div class="fix-input"><strong>${esc(state.config.avatars[a.player])} ${formatQ(a.task)} =</strong>
+      ${field('Ergebnis',value)}${rest===undefined?'':' Rest '+field('Rest',rest)}</div>`;
+    }).join('')}
+   </div>
+   <button class="outline" type="submit">Prüfen</button>
+  </form>`).join('');
+ app.innerHTML=`<div class="card review-card"><div class="review-time"><strong>🔍 Findet die Fehler</strong><span id="headerTimer" class="timer"></span></div>
+  <div class="body"><p>Prüft euren Weg von der letzten Aufgabe zurück zum Start. Ändert eine Station und tippt auf „Prüfen“. Richtige Antworten bleiben erhalten.</p>
+  <p class="notice" role="status" id="fixNotice"></p>${forms}</div></div>`;
+ tick();
+}
+function submitReview(form){
+ const i=Number(form.dataset.review),row=E.reviewRows(state)[i];
+ if(!row)return;
+ try{
+  const inputs=row.map((a,j)=>({
+   value:document.getElementById('Ergebnis-'+i+'-'+j).value,
+   rest:document.getElementById('Rest-'+i+'-'+j)?.value
+  }));
+  E.correct(state,row[0].id,inputs);
+  persist();
+  if(state.endedAt!==null){mode='end';render();return;}
+  const latest=E.reviewRows(state)[i];
+  latest.forEach((a,j)=>{
+   const [value,rest]=String(a.value).split(' Rest ');
+   document.getElementById('Ergebnis-'+i+'-'+j).value=value;
+   if(rest!==undefined)document.getElementById('Rest-'+i+'-'+j).value=rest;
+  });
+  form.querySelector('button').textContent='Geprüft';
+  error('Es ist noch ein Fehler offen. Prüft euren Weg weiter.','fixNotice');
+ }catch(err){error(err.message,'fixNotice');}
+}
 function game(){
+ if(state.finale)return finaleScreen();
  const n=E.node(state),known=E.knownWall(state),closed=!n.wall&&E.exploredEnds(state).has(n.id);
  const revisiting=state.attempts.some(a=>a.id===n.id);
  const direction=state.lastDirection==='geradeaus'?'Der Weg führt geradeaus. ':state.lastDirection?`Der Weg führt nach ${state.lastDirection}. `:'';
@@ -587,7 +647,7 @@ function confirmHome(){
 function seconds(ms){
  return Number.isFinite(ms)?(ms/1000).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})+' s':'–';
 }
-const timeNote='Der Median ist die mittlere Zeit, wenn man alle Zeiten der Größe nach sortiert. Die Antwortzeit enthält auch die Zeit für Rätsel und geöffnete Fenster. Je Aufgabe zählt hier der erste Versuch. Bei Teamaufgaben zählt für beide die Zeit bis zur gemeinsamen Abgabe. Pausen zählen nicht mit. Die Zeit läuft vom Anzeigen bis zur Abgabe, auch beim Lesen und Nachdenken. Ältere Versuche ohne Zeitmessung bleiben beim Durchschnitt außen vor.';
+const timeNote='Der Median ist die mittlere Zeit, wenn man alle Zeiten der Größe nach sortiert. Die Antwortzeit enthält die Zeit in anderen Fenstern. Geöffnete Rätsel zählen ab Version 0.7.0 getrennt. Je Aufgabe zählt hier der erste Versuch. Bei Teamaufgaben zählt für beide die Zeit bis zur gemeinsamen Abgabe. Pausen zählen nicht mit. Die Zeit läuft vom Anzeigen bis zur Abgabe, auch beim Lesen und Nachdenken. Ältere Versuche ohne Zeitmessung bleiben beim Durchschnitt außen vor.';
 const learningNote='„Direkt gelöst“ zählt eigene Aufgaben, die beim ersten Versuch ohne Joker stimmen. „Selbst korrigiert“ bedeutet, dass dieselbe Person ohne Joker nachgebessert hat. Übernahmen zählen pro Abgabe und können sich mit den anderen Angaben überschneiden.';
 function learningRows(st){
  return [['Direkt gelöst',st.independent],['Mit Joker gelöst',st.withHelp],['Selbst korrigiert',st.selfCorrected],['Übernahmen',st.takeovers]];
@@ -615,7 +675,7 @@ function learningSummary(st){
   '<details><summary>Wie wird gezählt?</summary><p>'+timeNote+'</p><p>'+learningNote+'</p><p>Die Joker gehören dem Team. An der Mauer zählt der Joker zur Aufgabe am falschen Abzweig.</p></details>'+
   players+repeat+'</section>';
 }
-const longerNote='Diese Einzelaufgaben waren gleich richtig. Sie dauerten mindestens 10 Sekunden und mindestens 1,5-mal so lange wie deine mittlere Zeit bei dieser Rechenart. Wir vergleichen ab drei richtigen Erstversuchen ohne Joker. Auch Lesen, Rätsel und offene Fenster zählen mit.';
+const longerNote='Diese Einzelaufgaben waren gleich richtig. Sie dauerten mindestens 10 Sekunden und mindestens 1,5-mal so lange wie deine mittlere Zeit bei dieser Rechenart. Wir vergleichen ab drei richtigen Erstversuchen ohne Joker. Lesen und Menüs zählen mit. Die Zeit im Rätsel wird abgezogen.';
 function longerText(row){
  return 'Nr. '+row.number+' · '+person(row.player)+' · '+row.task+' · '+seconds(row.ms)+' (Median '+labels[row.type]+' '+seconds(row.typical)+')';
 }
@@ -624,6 +684,11 @@ function timeHighlights(st){
  return `${speeds.map(p=>`<p>⚡ ${esc(person(p.player))} · ${E.speedText(p.fastest)}</p>`).join('')}
   ${st.longer.length?`<details class="longer"><summary>⏱️ Hier hast du länger nachgedacht (${st.longer.length})</summary>
   <p>${longerNote}</p><ul>${st.longer.map(row=>`<li>${formatQ(longerText(row))}</li>`).join('')}</ul></details>`:''}`;
+}
+function puzzleSummary(st){
+ if(state.config.puzzles===0)return 'Rätsel ausgeschaltet';
+ const p=st.puzzles;
+ return `Angeboten: ${p.offered} · Geöffnet: ${p.opened} · Gelöst: ${p.solved} · Übersprungen: ${p.skipped} · Versucht und offen: ${p.unfinished} · Fehlversuche: ${p.misses}`;
 }
 function reportText(){
  const st=E.stats(state),lines=['# mathLabyrinth – Spielbericht','',
@@ -642,10 +707,13 @@ function reportText(){
   '- Teamaufgaben bearbeitet: '+st.team,
   '- Joker genutzt: '+st.jokers+' · gefunden: '+st.found+' · übrig: '+state.jokers];
  if(state.config.players===2&&state.config.playerShare!==undefined)lines.push('- Aufgabenverteilung: '+shareText(state.config.playerShare));
+ lines.push('- Schwierigkeit: '+(state.config.adaptive&&!state.practice?'Automatisch angepasst':'Nach Spielzeit'),
+  '- Schlussphase: '+(state.config.correctionMinutes?state.config.correctionMinutes+' Min.'+(state.finale?' · '+(state.reason==='exit'?'Ausgang gefunden':'beendet'):' · nicht gestartet'):'Aus'));
  lines.push('','## Zeitaufteilung',...timeRows(st).map(([label,value])=>'- '+label+': '+value));
  if(state.practice)lines.push('','## Trainingsrunde',practiceInfo(state.practice));
  lines.push('','## Schatzkammer','', '- Medaillen: '+st.medals.length,'- Abzeichen: '+st.badges.length,
   ...awardLines(st).map(line=>'- '+line));
+ lines.push('','## Zwischenrätsel',puzzleSummary(st));
  if(st.adventures.length)lines.push('','## Gelöste Rätsel · '+st.adventures.length+(st.adventures.length===1?' Stern':' Sterne'),...st.adventures.map(x=>'- ⭐ '+x));
  lines.push('',state.practice?'## Aufgabenmix im Training (Erstantworten)':'## Aufgabenmix (gewünscht / Erstantworten)');
  const shares=E.percentages(state.config.weights);
@@ -742,6 +810,7 @@ function treasure(st){
    <span>🎖️ Abzeichen <b>${st.badges.length}</b></span>
    <span>💎 Joker gefunden <b>${st.found}</b></span>
   </div>
+  <p><strong>🎒 Zwischenrätsel</strong><br>${puzzleSummary(st)}</p>
   ${st.adventures.length?`<details><summary>⭐ Gelöste Rätsel (${st.adventures.length})</summary>
    <ul>${st.adventures.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:''}
   ${cards.length?`<h3>Eure Medaillen</h3><ul class="medal-list">${first.join('')}</ul>`:
@@ -754,8 +823,8 @@ function treasure(st){
 }
 function timeRows(st){
  const {times,active,pause}=st.timeline;
- const names={math:'Neue Aufgaben',retry:'Erneutes Rechnen und Prüfen',review:'Mauern und Rückwege',book:'Wegbuch',help:'Jokerhilfe',menu:'Sonstige Menüs',unknown:'Nicht zugeordnet'};
- const keys=Object.keys(names).filter(k=>k!=='unknown'||times.unknown);
+ const names={math:'Neue Aufgaben',retry:'Erneutes Rechnen und Prüfen',review:'Mauern und Rückwege',book:'Wegbuch',help:'Jokerhilfe',puzzle:'Rätsel',finale:'Schlussphase',menu:'Sonstige Menüs',unknown:'Nicht zugeordnet'};
+ const keys=Object.keys(names).filter(k=>(k!=='unknown'||times.unknown)&&(k!=='finale'||state.finale));
  // Spread rounding over the displayed seconds so the parts add up exactly.
  const whole=keys.map(k=>Math.floor(times[k]/1000));
  const spare=Math.floor(active/1000)-whole.reduce((a,b)=>a+b,0);
@@ -805,7 +874,7 @@ function end(){
  app.innerHTML=`<div class="card">${scene({treasure:true,title:'Die Schatzkammer'},state.config)}
   <div class="body stack results">
   <h1>${win?'Geschafft!':state.reason==='time'?'Die Zeit ist um':'Runde beendet'}</h1>
-  <p>${win?'Ihr habt den Ausgang gefunden! ':''}${st.firstRight} von ${st.first} gleich richtig · ${fmt(st.seconds)} Spielzeit</p>
+  <p>${win?(state.finale?'Ihr habt den Ausgang in der Schlussphase gefunden! ':'Ihr habt den Ausgang gefunden! '):''}${st.firstRight} von ${st.first} gleich richtig · ${fmt(st.seconds)} Spielzeit</p>
   <details class="result-block"><summary>🏆 Schatzkammer <small>${st.medals.length} ${st.medals.length===1?'Medaille':'Medaillen'} · ${st.badges.length} Abzeichen</small></summary>${treasure(st)}</details>
   <details class="result-block"><summary>📊 Spielstatistik <small>${rate} im ersten Versuch</small></summary>
    <div class="stack">
@@ -856,6 +925,7 @@ function tick(){
  if(state.endedAt!==null){
   closeDialog();mode='end';render();return;
  }
+ if(state.finale){closeDialog();render();return;}
  // Keep the existing form, cursor, work and answer intact at 0:00.
  notice.dataset.final='true';
  notice.textContent='Letzte Aufgabe! Rechnet in Ruhe fertig. Eure Antwort zählt noch.';
@@ -900,7 +970,9 @@ function resumeGame(){
  if(E.node(state).task&&!E.exploredEnds(state).has(E.node(state).id))updateSubmit();
 }
 function submit(e){
- if(mode!=='play'||e.target.id!=='answerForm')return;
+ if(mode!=='play')return;
+ if(state.finale){e.preventDefault();return submitReview(e.target);}
+ if(e.target.id!=='answerForm')return;
  e.preventDefault();
  const read=suffix=>({
   value:document.getElementById('result'+suffix).value,
@@ -920,6 +992,9 @@ async function copyReport(){let report=reportText();try{await navigator.clipboar
 function downloadReport(){let blob=new Blob([reportText()],{type:'text/markdown;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='mathLabyrinth-Bericht.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 document.addEventListener('submit',submit);
 document.addEventListener('input',e=>{
+ if(mode==='play'&&state.finale&&e.target.form?.dataset.review!==undefined){
+  e.target.form.querySelector('button').textContent='Prüfen';return;
+ }
  if(/^(?:result|remainder)2?$/.test(e.target.id))return updateSubmit();
  if(e.target.id==='work'||e.target.id==='work2'){
   e.target.rows=workRows(e.target.value);
@@ -944,8 +1019,9 @@ document.addEventListener('change',e=>{
   document.getElementById('range-grade').focus();
   return;
  }
- let k=e.target.dataset.config;if(!k)return;config[k]=['addDigits','subDigits','jokers','players','duration','teamEvery'].includes(k)?Number(e.target.value):e.target.value;if(k==='world')return wizard();if(k==='players'){document.getElementById('avatarChoices').innerHTML=avatarChoices();document.getElementById('distribution').innerHTML=distribution();}});
-document.addEventListener('click',e=>{let b=e.target.closest('button[data-action]');if(!b||b.disabled)return;if(mode==='play'&&!E.remaining(state)){tick();if(mode!=='play'||b.disabled)return;}let a=b.dataset.action,v=b.dataset.value;switch(a){case 'grade':setGrade(Number(v));break;case 'next':if(step===1&&!E.percentages(config.weights))return;step++;render();break;case 'prev':step--;render();break;case 'avatar':config.avatars[Number(b.dataset.player)]=v;document.getElementById('avatarChoices').innerHTML=avatarChoices();break;case 'start':start();break;case 'back':E.back(state,Number(v));persist();takeover=false;closeDialog();render();break;case 'jump':try{E.jump(state,b.dataset.id);persist();takeover=false;closeDialog();render();}catch(err){showDialog('Hinweis',`<p>${esc(err.message)}</p>`);}break;case 'checkRoute':case 'history':history();break;case 'guide':guide();break;
+ let k=e.target.dataset.config;if(!k)return;config[k]=['addDigits','subDigits','jokers','players','duration','teamEvery','adaptive','puzzles','correctionMinutes'].includes(k)?Number(e.target.value):e.target.value;if(k==='world')return wizard();if(k==='players'){document.getElementById('avatarChoices').innerHTML=avatarChoices();document.getElementById('distribution').innerHTML=distribution();}});
+document.addEventListener('click',e=>{let b=e.target.closest('button[data-action]');if(!b||b.disabled)return;if(mode==='play'&&!E.remaining(state)){tick();if(mode!=='play'||state.finale||b.disabled)return;}let a=b.dataset.action,v=b.dataset.value;switch(a){case 'grade':setGrade(Number(v));break;case 'next':if(step===1&&!E.percentages(config.weights))return;step++;render();break;case 'prev':step--;render();break;case 'avatar':config.avatars[Number(b.dataset.player)]=v;document.getElementById('avatarChoices').innerHTML=avatarChoices();break;case 'start':start();break;case 'back':E.back(state,Number(v));persist();takeover=false;closeDialog();render();break;case 'jump':try{E.jump(state,b.dataset.id);persist();takeover=false;closeDialog();render();}catch(err){showDialog('Hinweis',`<p>${esc(err.message)}</p>`);}break;case 'checkRoute':case 'history':history();break;case 'guide':guide();break;
+ case 'puzzle':showPuzzle();break;
  case 'gear':chooseGear(v);break;
  case 'range':rangeMenu();break;
  case 'applyRange':applyRange();break;

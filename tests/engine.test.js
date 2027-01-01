@@ -1078,9 +1078,9 @@ function playUI(initial){
   localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)}
  });
  render();
- return {elements,render,button,input:target=>handlers.input({target}),focused:()=>document.activeElement?.id,read:()=>JSON.parse(store.get(key)),report:()=>report,
+ return {elements,render,button,change:(config,value)=>handlers.change({target:{dataset:{config},value}}),input:target=>handlers.input({target}),focused:()=>document.activeElement?.id,read:()=>JSON.parse(store.get(key)),report:()=>report,
   get:document.getElementById,click:(action,value)=>handlers.click({target:{closest:()=>({dataset:{action,value}})}}),
-  submit:()=>handlers.submit({target:{id:'answerForm'},preventDefault(){}})};
+  review:i=>handlers.submit({target:{dataset:{review:i},querySelector:()=>button},preventDefault(){}}),submit:()=>handlers.submit({target:{id:'answerForm'},preventDefault(){}})};
 }
 test('team UI inserts hints in the chosen field, protects drafts and resumes after reload',()=>{
  const s=E.create(cfg({world:'jungle',teamEvery:3,jokers:1}),23,Date.now()-4000);
@@ -1372,7 +1372,7 @@ test('active clock partitions book, help, pause, review, menu and reload without
  E.finish(s,'manual',31000);
  const {timeline,errors}=E.stats(s);
  assert.deepEqual(timeline,{active:21000,total:31000,pause:10000,
-  times:{math:7000,retry:4000,review:3000,book:4000,help:2000,menu:1000,unknown:0}});
+  times:{math:7000,retry:4000,review:3000,puzzle:0,finale:0,book:4000,help:2000,menu:1000,unknown:0}});
  assert.equal(errors[0].status,'Selbst verbessert');
  const ui=playUI(s);ui.click('copy');
  assert.match(ui.report(),/Gesamtdauer: 0:31/);
@@ -1560,7 +1560,7 @@ test('backpack and choice never indicate the previous result, survive reload and
  assert.deepEqual(s.bag,detour.bag);
  assert.deepEqual(E.challenge(s),E.challenge(detour));
  const ui=playUI(s),key=E.node(s).challenge.item;
- assert.match(ui.elements.app.innerHTML,/data-action="gear"/);
+ assert.match(ui.elements.app.innerHTML,/data-action="puzzle"/);ui.click('puzzle');assert.match(ui.elements.modalContent.innerHTML,/data-action="gear"/);
  ui.get('work').value='20 + 4';ui.get('result').value='24';
  ui.click('gear',key);
  assert.equal(ui.get('work').value,'20 + 4');
@@ -1685,4 +1685,156 @@ test('all ten tools and forty puzzles rotate even with skipped stops, no duplica
   assert.equal(E.stats(s).badges.filter(b=>b.kind==='puzzles').length,skip?0:1);
   assert.equal(E.stats(s).adventures.length,skip?0:40);
  }
+});
+
+test('optional review starts after the last submission and only checks the current path',()=>{
+ const s=E.create(cfg({players:1,duration:5,correctionMinutes:2,deadEndLength:1}),1,0);
+ solve(s,false,285000);
+ const first=s.nodes.m0.task;
+ E.checkTime(s,300001);
+ assert(s.finalTaskId&&!s.finale);
+ solve(s,true,308000);
+ assert.equal(E.remaining(s,308000),120);
+ assert.equal(s.endedAt,null);
+ assert.equal(E.reviewRows(s).length,2);
+ const path=s.path.slice();
+ assert.equal(E.pause(s,309000),false);
+ E.back(s,1,309000);assert.deepEqual(s.path,path);
+ assert.throws(()=>solve(s,true,309000));
+ assert.throws(()=>E.correct(s,'m19',[{value:3}],310000));
+ E.correct(s,E.node(s).id,[{value:999}],311000);
+ assert.equal(s.attempts.length,2);
+ E.correct(s,'m0',[{value:first.answer}],314000);
+ assert.equal(s.reason,'exit');assert.equal(E.stats(s).timeline.times.finale,6000);
+ assert.equal(E.stats(s).corrected,1);
+ assert.deepEqual(s.path,path);
+});
+test('review deadline is absolute at a wall, after reload and on late submissions',()=>{
+ const s=E.create(cfg({players:1,duration:5,correctionMinutes:1,deadEndLength:1}),1,0);
+ solve(s,false,2000);solve(s,true,4000);assert(E.node(s).wall);
+ E.checkTime(s,315000);
+ const copy=JSON.parse(JSON.stringify(s));
+ assert.equal(E.remaining(copy,315000),45);
+ E.correct(copy,'m0',[{value:s.nodes.m0.task.answer}],360000);
+ E.checkTime(s,500000);
+ for(const game of [s,copy]){
+  assert.equal(game.reason,'time');assert.equal(game.endedAt,360000);
+  assert.equal(game.attempts.length,2);
+  assert.equal(E.stats(game).timeline.times.finale,60000);
+  assert.equal(Object.values(E.stats(game).timeline.times).reduce((a,b)=>a+b),360000);
+ }
+});
+test('no review for abandoned mistakes, disabled setting or a clean route',()=>{
+ for(const setting of [0,1,2]){
+  const s=E.create(cfg({duration:5,correctionMinutes:setting,deadEndLength:1}),2,0);
+  solve(s,false,1000);solve(s,false,2000);E.back(s,2,3000);
+  solve(s,true,4000);solve(s,!!setting,310000);
+  assert.equal(s.reason,'time');assert(!s.finale);
+ }
+ for(const change of [{correctionMinutes:3},{puzzles:-1},{adaptive:2}])assert.throws(()=>E.validate(cfg(change)));
+});
+test('final team correction preserves the solved half and supports remainders',()=>{
+ const s=E.create(cfg({duration:5,teamEvery:3,weights:mix({div:100}),divRest:'with',correctionMinutes:1}),17,0);
+ for(let i=1;i<=2;i++){
+  const n=E.node(s);
+  E.answer(s,n.task.answer,s.assigned[n.id],'',1000*i,n.task.remainder);
+ }
+ const n=E.node(s);
+ pair(s,true,false,301000);
+ assert.equal(E.reviewRows(s)[0].length,2);
+ const input=[{value:999},{value:n.partner.answer}];
+ assert.throws(()=>E.correct(s,n.id,input,302000),/Rest/);
+ input[1].rest=n.partner.remainder;
+ E.correct(s,n.id,input,303000);
+ assert.equal(s.reason,'exit');
+ assert(s.attempts.slice(-2).every(a=>a.stationOK&&a.ok));
+ assert.equal(E.stats(s).first,4);
+ assert.equal(E.stats(s).corrected,1);
+});
+test('review UI shows previous answers and can win after reload',()=>{
+ const now=Date.now(),s=E.create(cfg({duration:5,correctionMinutes:1,players:1}),17,now-305000);
+ solve(s,false,now-1000);
+ const ui=playUI(s);
+ assert.match(ui.elements.app.innerHTML,/Findet die Fehler/);
+ assert.doesNotMatch(ui.elements.app.innerHTML,/answerForm/);
+ ui.render();ui.get('Ergebnis-0-0').value=String(s.nodes.m0.task.answer);
+ ui.review(0);assert.equal(ui.read().reason,'exit');
+ ui.click('copy');assert.match(ui.report(),/Schlussphase: 1 Min. · Ausgang gefunden/);
+});
+test('puzzle timing excludes time spent choosing gear and counts offers only once',()=>{
+ const s=E.create(cfg({players:1}),2,0);
+ for(let i=1;i<4;i++)solve(s,true,i*1000);
+ assert.deepEqual(E.stats(s).puzzles,{offered:1,opened:0,skipped:1,solved:0,unfinished:0,misses:0});
+ const key=E.node(s).challenge.item;
+ E.openPuzzle(s,4000);E.useGear(s,s.bag.find(k=>k!==key));E.activity(s,undefined,8000);
+ assert.equal(E.stats(s).puzzles.unfinished,1);
+ E.openPuzzle(s,9000);E.useGear(s,key);E.activity(s,undefined,12000);
+ solve(s,true,14000);E.finish(s,'manual',15000);
+ const st=E.stats(s);
+ assert.deepEqual(st.puzzles,{offered:1,opened:1,skipped:0,solved:1,unfinished:0,misses:1});
+ assert.equal(st.timeline.times.puzzle,7000);
+ assert.equal(st.timeline.times.math,8000);
+ assert.equal(s.attempts.at(-1).elapsedMs,4000);
+});
+test('quick arithmetic skips puzzles without extra submissions or a timer',()=>{
+ for(const puzzles of [0,1]){
+  const s=E.create(cfg({players:1,puzzles}),3,0);
+  for(let i=1;i<=20;i++)solve(s,true,i*1000);
+  E.finish(s,'manual',21000);
+  const st=E.stats(s);
+  assert.equal(st.puzzles.offered,puzzles?3:0);
+  assert.equal(st.puzzles.skipped,st.puzzles.offered);
+  assert.equal(st.timeline.times.puzzle,0);
+  assert.equal(st.first,20);
+ }
+});
+test('adaptive tasks favor more demanding tables but respect grade and mode',()=>{
+ for(const type of ['mul','div']){
+  const scores=[0,0];
+  for(const adaptive of [0,1])for(let seed=1;seed<=15;seed++){
+   const s=E.create(cfg({grade:3,players:1,weights:mix({[type]:100}),adaptive}),seed,0);
+   for(let i=1;i<=20;i++){
+    const t=E.node(s).task;
+    assert.equal(t.kind,type+'-small');assert(t.answer<=100);
+    scores[adaptive]+=E.rewardLevel(t);solve(s,true,i*1000);
+   }
+  }
+  assert(scores[1]>scores[0]);
+ }
+ const s=E.create(cfg({players:1,adaptive:1,weights:mix({add:100}),duration:5}),5,0);
+ for(let i=1;i<=2;i++){
+  solve(s,false,i*1000);E.back(s,1,i*1000+100);solve(s,true,i*1000+200);
+ }
+ solve(s,true,150000);
+ assert.equal(E.node(s).task.level,2);
+});
+test('analysis names missing place values and offsets without asserting a cause',()=>{
+ for(const [task,value,expected,label] of [['85 + 53',88,138,'Möglicherweise 50 ausgelassen'],['169 + 31',210,200,'Um 10 zu hoch'],['549 + 518',1167,1067,'Um 100 zu hoch']]){
+  assert.equal(E.possibleCause({task,value,expected,type:'add'}).label,label);
+ }
+});
+test('wizard stores numeric options and keeps direct arithmetic ready',()=>{
+ const ui=playUI(null);
+ ui.click('next');ui.click('next');
+ for(const [name,value] of [['correctionMinutes',2],['puzzles',0],['adaptive',1]]){
+  assert(ui.elements.app.innerHTML.includes('data-config="'+name+'"'));
+  ui.change(name,String(value));
+ }
+ ui.click('start');
+ const s=ui.read();
+ assert.equal(s.config.correctionMinutes,2);
+ assert.equal(s.config.puzzles,0);
+ assert.equal(s.config.adaptive,1);
+ assert.equal(ui.focused(),'result');
+});
+test('puzzle can be opened and left without choosing gear or losing the draft',()=>{
+ const s=E.create(cfg({players:1}),11,Date.now()-4000);
+ for(let i=1;i<=3;i++)solve(s,true,s.startedAt+i*1000);
+ const ui=playUI(s);
+ ui.get('result').value='123';ui.click('puzzle');ui.click('close');
+ assert.equal(ui.get('result').value,'123');
+ ui.get('result').value=String(E.node(s).task.answer);
+ ui.submit();ui.click('finish');ui.click('copy');
+ assert.match(ui.report(),/Angeboten: 1 · Geöffnet: 1 · Gelöst: 0 · Übersprungen: 1/);
+ assert.equal(ui.read().attempts.length,4);
 });
